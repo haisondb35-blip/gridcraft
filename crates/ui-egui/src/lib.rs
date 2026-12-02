@@ -93,7 +93,7 @@ mod state;
 
 pub use clock::{monotonic_ms, now_ms};
 pub use services::{Chrome, Inbox, Services};
-pub use state::{NoticeKind, OpenWindow, SaveAnswer, SheetView};
+pub use state::{NoticeKind, OpenWindow, SaveAnswer, SaveLossAnswer, SheetView};
 pub mod desktop_theme;
 
 fn parse_resize_direction(value: &str) -> Option<egui::ResizeDirection> {
@@ -337,6 +337,12 @@ pub struct SheetApp {
     paste_chord: paste_chord::PasteChord,
     /// The picture in crop mode (Picture Format › Crop), by id.
     pub(crate) crop: Option<u32>,
+    /// Save losses the user said yes to, per document uid: saving asks again only about others.
+    accepted_losses: std::collections::HashMap<u64, gridcraft_engine::cmd::file::SaveLosses>,
+    /// The losses AutoSave last held back for, per document uid, so it says so once.
+    held_losses: std::collections::HashMap<u64, gridcraft_engine::cmd::file::SaveLosses>,
+    /// What follows the save being run, until a question holds that save back and takes it along.
+    after_save: Option<state::AfterSave>,
     /// A run of Tabs: (doc uid, sheet, column it started in, cell the last Tab landed on).
     /// Enter on that cell goes to the next row in the starting column, as in Excel (#911).
     tab_run: Option<(u64, usize, u32, CellRef)>,
