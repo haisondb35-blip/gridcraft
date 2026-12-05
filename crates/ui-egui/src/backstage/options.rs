@@ -266,6 +266,12 @@ fn options_advanced(app: &mut SheetApp, ui: &mut Ui) {
     if ui.checkbox(&mut formula_bar, lang.tr("Show formula bar")).changed() {
         app.run_or_alert("view.formulaBar", json!({"on": formula_bar}));
     }
+    ui.add_space(16.0);
+    section(ui, lang, "Display options for this worksheet");
+    let mut page_breaks = app.session.active().and_then(|d| d.wb.active().map(|s| s.show_page_breaks)).unwrap_or(false);
+    if ui.checkbox(&mut page_breaks, lang.tr("Show page breaks")).changed() {
+        app.run_or_alert("view.showPageBreaks", json!({"on": page_breaks}));
+    }
 }
 
 /// The calculation mode, and iterative calculation, of the active workbook.
