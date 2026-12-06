@@ -23,11 +23,15 @@ pub mod embed;
 mod memory;
 pub use memory::{Memory, Store};
 
-use crate::control::ControlRequest;
+/// A request on the pane's control channel: the framework's on the desktop.
+#[cfg(not(target_arch = "wasm32"))]
+pub type PaneRequest = craft_automation::control::ControlRequest;
+#[cfg(target_arch = "wasm32")]
+pub type PaneRequest = crate::control::ControlRequest;
 
 /// Starts a control channel for the pane: given the token requests must carry, the port it
 /// listens on (127.0.0.1) and the requests it receives. The desktop app provides it.
-pub type ControlStarter = Box<dyn Fn(&egui::Context, &str) -> Option<(u16, Receiver<ControlRequest>)>>;
+pub type ControlStarter = Box<dyn Fn(&egui::Context, &str) -> Option<(u16, Receiver<PaneRequest>)>>;
 
 /// What starts Claude for a question (the real one runs `claude`; tests use a fake).
 pub type Launcher = Arc<dyn Fn(Launch) -> Result<Running, String> + Send + Sync>;
@@ -313,7 +317,7 @@ pub struct Assistant {
     /// What Claude last said on the way, shown as the reply if it finishes without one.
     last_note: Option<String>,
     /// The pane's control channel: requests from the Claude it started.
-    pub control_rx: Option<Receiver<ControlRequest>>,
+    pub control_rx: Option<Receiver<PaneRequest>>,
     port: Option<u16>,
     token: String,
     pub starter: Option<ControlStarter>,

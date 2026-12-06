@@ -53,11 +53,39 @@ pub(super) fn options(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
                 "agents" => {
                     section(ui, lang, "Agents");
                     ui.label(lang.tr("Every command is available to scripts and AI agents: run `gridcraft-cli mcp` for an MCP server, or start the app with `--control <port>` for the JSON control channel."));
+                    #[cfg(not(target_arch = "wasm32"))]
+                    agents_options(app, ui, lang);
                 }
                 _ => options_general(app, ui, bs),
             }
         });
     });
+}
+
+/// The Agents section: the shared Agents page over the saved agent settings, with the suite's
+/// `AI-MCP` flag (the ArtCraft Launcher's switch decides; the page has no switch of its own).
+/// A change runs `options.agents`, which saves it where `gridcraft-cli mcp` reads it.
+#[cfg(not(target_arch = "wasm32"))]
+fn agents_options(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
+    use craft_automation::agents::AgentSettings;
+    use craft_automation::ui::agents::AgentsPage;
+    use craft_ui::patterns::preferences::SettingsDraft;
+    const PAGE: &str = "integrations";
+    let Some(agents) = app.agents.as_ref().filter(|a| a.mcp_flag()) else { return };
+    let (settings, status) = (agents.settings().clone(), agents.status().clone());
+    let mut draft = SettingsDraft::default();
+    if draft.replace(&json!({ PAGE: &settings })).is_err() {
+        return;
+    }
+    let out = AgentsPage::new(PAGE, &mut draft, &status).mcp_flag(true).show(ui);
+    if !out.changed {
+        return;
+    }
+    let Some(next) = draft.get::<AgentSettings>(PAGE).filter(|next| *next != settings) else { return };
+    app.run_or_alert(
+        "options.agents",
+        json!({"controlPort": next.control_port, "readRoot": next.read_root, "writeRoot": next.write_root, "whenAppClosed": next.when_app_closed}),
+    );
 }
 
 fn hint(ui: &mut Ui, text: &str) {

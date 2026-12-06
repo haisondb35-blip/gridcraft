@@ -16,6 +16,8 @@ pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
     ..craft_update::suite::GRIDCRAFT
 };
 
+#[cfg(not(target_arch = "wasm32"))]
+pub mod agents;
 pub mod backstage;
 mod border_preview;
 mod capture;
@@ -247,6 +249,13 @@ pub struct Perf {
     last: f64,
 }
 
+/// The folders an agent's requests may use (`gridcraft_engine::file_access`).
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) type AgentRoots = std::sync::Arc<gridcraft_engine::file_access::AutomationRoots>;
+/// Each open workbook by document uid, to tell later which ones changed.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) type WorkbookSnapshot = Vec<(u64, std::sync::Arc<gridcraft_engine::model::Workbook>)>;
+
 pub struct SheetApp {
     pub session: Session,
     pub ui: UiState,
@@ -282,6 +291,35 @@ pub struct SheetApp {
     pub control_rx: Option<std::sync::mpsc::Receiver<ControlRequest>>,
     /// The Claude pane's conversation and the Claude Code it runs (the task pane `claude`).
     pub assistant: assistant::Assistant,
+    /// The Claude pane's own control channel, made from the receiver its assistant started
+    /// (`control::poll`); its requests are not confined to the agent folders.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) assistant_control: Option<craft_automation::control::ControlChannel>,
+    /// Agents in this window through the ArtCraft Launcher's switch; `None` without a settings
+    /// folder, in a nightly and in tests.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub agents: Option<agents::Agents>,
+    /// The agent folders while input an agent queued (`ui.key`, `ui.click`, …) is still being
+    /// applied: the app's passes run confined to them until that input is gone
+    /// (`control::poll_agents`).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub agent_input: Option<std::sync::Arc<gridcraft_engine::file_access::AutomationRoots>>,
+    /// Workbooks an agent changed since they were last saved, with that agent's folders: AutoSave
+    /// writes them only inside those folders (`autosave`).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub agent_changed: std::collections::HashMap<u64, std::sync::Arc<gridcraft_engine::file_access::AutomationRoots>>,
+    /// Each workbook as it was when the agent's queued input last started a frame, to see what
+    /// that input changed.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) agent_seen: WorkbookSnapshot,
+    /// A cell draft an agent's input opened or typed into, with that agent's folders and the
+    /// workbooks as they were then: whoever commits it later, the change is the agent's for AutoSave.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) agent_draft: Option<(AgentRoots, WorkbookSnapshot)>,
+    /// The cell draft's text when the agent's queued input last started a frame (`None`: no draft),
+    /// so only a draft that input opens or changes becomes the agent's.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) agent_seen_draft: Option<String>,
     pub grid: grid::GridState,
     pub perf: Perf,
     pub fonts_ready: bool,

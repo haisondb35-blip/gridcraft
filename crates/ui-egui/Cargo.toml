@@ -56,6 +56,10 @@ craft-update = { workspace = true }
 # The assistant's own-key models (OpenAI-compatible, Gemini, Ollama): the same ureq, features and
 # TLS as craft-update above, so nothing new is built.
 ureq = { version = "3.4", default-features = false, features = ["rustls-no-provider", "_ring", "gzip", "platform-verifier"] }
+# Agents in the open window (`agents`): the ArtCraft Launcher's switch, the link host with its
+# control server, and the Agents page of File › Options.
+craft-automation = { workspace = true, features = ["agents", "ui"] }
+craft-control = { workspace = true, features = ["agents"] }
 # The desktop's preferred language for the first-run interface language.
 sys-locale = { workspace = true }
 
