@@ -54,7 +54,7 @@ pub(super) fn options(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
                     section(ui, lang, "Agents");
                     ui.label(lang.tr("Every command is available to scripts and AI agents: run `gridcraft-cli mcp` for an MCP server, or start the app with `--control <port>` for the JSON control channel."));
                     #[cfg(not(target_arch = "wasm32"))]
-                    agents_options(app, ui, lang);
+                    agents_options(app, ui);
                 }
                 _ => options_general(app, ui, bs),
             }
@@ -66,7 +66,7 @@ pub(super) fn options(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
 /// `AI-MCP` flag (the ArtCraft Launcher's switch decides; the page has no switch of its own).
 /// A change runs `options.agents`, which saves it where `gridcraft-cli mcp` reads it.
 #[cfg(not(target_arch = "wasm32"))]
-fn agents_options(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
+fn agents_options(app: &mut SheetApp, ui: &mut Ui) {
     use craft_automation::agents::AgentSettings;
     use craft_automation::ui::agents::AgentsPage;
     use craft_ui::patterns::preferences::SettingsDraft;
