@@ -568,7 +568,6 @@ fn main() -> eframe::Result<()> {
     // this build, without its additions); Help › Check for Updates still checks on request.
     // app.start_update_check();
     // upstream: a nightly (ArtCraft Launcher) never checks for updates; ours checks in no build.
-    let control_port = control_port;
     load_prefs(&mut app);
     // Stamp the startup workbook's author from the persisted user name.
     if app.session.documents().is_empty() {
