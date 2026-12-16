@@ -311,9 +311,6 @@ fn walk(dir: &Path, depth: usize, out: &mut Discovery, #[cfg(unix)] mut rescan: 
             }
         }
     }
-    // Elsewhere `seen` stays empty: only the depth cap bounds the scan.
-    #[cfg(not(unix))]
-    let _ = seen.len();
     if depth > MAX_DEPTH {
         out.fail(dir, format!("directory depth limit of {MAX_DEPTH} exceeded; this subtree was not checked"));
         return true;
