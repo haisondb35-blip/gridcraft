@@ -1302,6 +1302,7 @@ fn draft_print_omits_graphics_but_keeps_text_and_page_setup() {
         data: std::sync::Arc::new(png.clone()),
         mime: "image/png".into(),
         alt: String::new(),
+        crop: [0.0; 4],
     });
     sh.set_picture(CellRef::new(8, 2), std::sync::Arc::new(CellPicture { data: png, mime: "image/png".into(), alt: String::new() }));
     for draft in [false, true, false] {

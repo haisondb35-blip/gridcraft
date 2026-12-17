@@ -277,6 +277,7 @@ pub(crate) fn paint_headers_footers(app: &SheetApp, ui: &egui::Ui, p: &Painter, 
                 path: d.path.clone().unwrap_or_default(),
                 date: date.clone(),
                 time: time.clone(),
+                font: wb.styles.get(gridcraft_engine::model::StyleId::DEFAULT).font.name.clone(),
             };
             let secs = print::expand_header_footer(spec, &cx);
             let (_, py, _, h) = pg.page_rect(i, j);
@@ -285,7 +286,9 @@ pub(crate) fn paint_headers_footers(app: &SheetApp, ui: &egui::Ui, p: &Painter, 
                 if sec.text.trim().is_empty() {
                     continue;
                 }
-                let font = hf_font(geo, &pg, sec.size, sec.bold);
+                // The font it prints in.
+                let name = sec.font.as_deref().unwrap_or(&cx.font);
+                let font = FontId::new(hf_font(geo, &pg, sec.size, sec.bold).size, theme::cell_family(name, sec.bold, sec.italic));
                 let r = rects[k];
                 let (anchor, x) = match k {
                     0 => (Align2::LEFT_TOP, r.left()),
