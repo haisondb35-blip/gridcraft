@@ -16,6 +16,10 @@ harfrust = "=0.12.0"
 skrifa = { workspace = true }
 unicode-bidi = "=0.3.18"
 
+# The fonts installed on the machine, by name.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+craft-font-catalog.workspace = true
+
 [build-dependencies]
 sha2 = { workspace = true }
 skrifa = { workspace = true }

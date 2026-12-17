@@ -149,7 +149,12 @@ fn break_measured_word(word: &str, fits: &impl Fn(&str) -> bool, direction: Text
 }
 
 pub(super) fn font_for(style: &Style) -> Font {
-    Font::styled(Font::family_for(&style.font.name), style.font.bold, style.font.italic)
+    named_font(&style.font.name, style.font.bold, style.font.italic)
+}
+
+/// The installed font of this name, else the standard font closest to it.
+pub(super) fn named_font(name: &str, bold: bool, italic: bool) -> Font {
+    Font::installed(name, bold, italic).unwrap_or_else(|| Font::styled(Font::family_for(name), bold, italic))
 }
 
 fn text_direction(order: ReadingOrder) -> TextDirection {

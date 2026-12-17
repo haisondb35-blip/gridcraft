@@ -214,6 +214,7 @@ fn render_pdf_with_image_budget(wb: &Workbook, layouts: &[SheetLayout], file: &s
                 path: path.to_string(),
                 date: date.clone(),
                 time: time.clone(),
+                font: wb.styles.get(gridcraft_model::StyleId::DEFAULT).font.name.clone(),
             };
             draw_header_footer(pg, lay, lay.settings.hf_page(pi == 0, page_no), &cx);
         }

@@ -217,16 +217,24 @@ fn catalog_now() -> Option<&'static [Face]> {
 }
 
 /// Start cataloging the installed fonts on a background thread, so the first frame doesn't wait for
-/// it. A no-op on wasm and after the scan has started.
-pub fn start_scan() {
+/// it. `ctx` is repainted when the scan is done, so cells take their fonts without waiting for the
+/// next key or click. A no-op on wasm and after the scan has started.
+pub fn start_scan(ctx: &egui::Context) {
     static STARTED: OnceLock<()> = OnceLock::new();
     STARTED.get_or_init(|| {
         crate::metafile_picture::register();
+        // A printed cell takes its own font too, not only the one on screen.
+        gridcraft_pdf::use_installed_fonts();
+        #[cfg(target_arch = "wasm32")]
+        let _ = ctx;
         #[cfg(not(target_arch = "wasm32"))]
         if CATALOG.get().is_none() {
             // A failed spawn leaves the scan to the first blocking lookup.
-            let _ = std::thread::Builder::new().name("font-scan".into()).spawn(|| {
+            let ctx = ctx.clone();
+            let _ = std::thread::Builder::new().name("font-scan".into()).spawn(move || {
                 catalog();
+                ctx.request_repaint();
+                gridcraft_pdf::scan_installed_fonts();
             });
         }
     });
@@ -423,12 +431,14 @@ fn is_synthetic(role: &str, style: &str) -> bool {
 
 /// Does italic text in this installed family have to be slanted when drawn (no italic face)?
 pub fn is_slanted(family: &str, bold: bool) -> bool {
-    is_synthetic(&role_key(family, bold, true), SLANT)
+    let role = role_key(family, bold, true);
+    is_synthetic(&role, SLANT) || !is_bound(&role) && crate::theme::one_face_stand_in(family).is_some()
 }
 
 /// Does bold text in this installed family have to be thickened when drawn (no face of its own)?
 pub fn is_emboldened(family: &str, italic: bool) -> bool {
-    is_synthetic(&role_key(family, true, italic), BOLD)
+    let role = role_key(family, true, italic);
+    is_synthetic(&role, BOLD) || !is_bound(&role) && crate::theme::one_face_stand_in(family).is_some()
 }
 
 /// Serializes tests that mutate the process-wide bound-family registry.
@@ -565,6 +575,7 @@ mod tests {
         assert!(!is_slanted("Full", false) && !is_slanted("Full", true), "its own italic faces are drawn as they are");
         assert!(!is_emboldened("Full", false) && !is_emboldened("Full", true), "its own bold faces are drawn as they are");
         assert!(!is_slanted("Not Bound", false) && !is_emboldened("Not Bound", false));
+        assert!(is_slanted("VNI-Times", false) && is_emboldened("VNI-Times", false), "the serif stand-in has one face");
         set_bound([]);
         assert!(!is_slanted("One Face", false) && !is_emboldened("One Face", false), "nothing is imitated once unbound");
         let _ = std::fs::remove_dir_all(&dir);

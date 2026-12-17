@@ -1,5 +1,6 @@
 use super::layout::SheetLayout;
-use super::{Font, Page, Value, Workbook};
+use super::text::named_font;
+use super::{Page, Value, Workbook};
 
 /// Side margin of headers and footers, in points, when Align with Page Margins is off.
 pub(super) const HF_FIXED_SIDE_MARGIN: f32 = 0.7 * 72.0;
@@ -16,6 +17,8 @@ pub struct HfContext {
     pub path: String,
     pub date: String,
     pub time: String,
+    /// The workbook's Normal font, for text that names none.
+    pub font: String,
 }
 
 /// Today's date and the current time as headers and footers show them (`&D`, `&T`).
@@ -151,6 +154,8 @@ pub struct HfSection {
     pub bold: bool,
     pub italic: bool,
     pub size: Option<f32>,
+    /// The font `&"Name,Style"` names.
+    pub font: Option<String>,
 }
 
 /// Most bytes one section's expanded text may hold. A code like `&A` adds the whole sheet name
@@ -210,8 +215,12 @@ pub fn expand_header_footer(spec: &str, cx: &HfContext) -> [HfSection; 3] {
             'B' | 'b' => sec.bold = !sec.bold,
             'I' | 'i' => sec.italic = !sec.italic,
             '"' => {
-                // &"Font,Style": skip the font name; honour Bold/Italic in the style.
+                // &"Font,Style"; "-" for the font keeps the workbook's.
                 let rest: String = chars[i..].iter().take_while(|c| **c != '"').collect();
+                let name = rest.split(',').next().unwrap_or("").trim();
+                if !name.is_empty() && name != "-" {
+                    sec.font = Some(name.to_string());
+                }
                 let lower = rest.to_ascii_lowercase();
                 if lower.contains("bold") {
                     sec.bold = true;
@@ -254,7 +263,7 @@ pub(super) fn draw_header_footer(pg: &mut Page, lay: &SheetLayout, which: gridcr
                 continue;
             }
             let size = sec.size.unwrap_or(10.0).clamp(1.0, 72.0) * text_scale;
-            let font = Font::styled(gridcraft_pdf::Family::Sans, sec.bold, sec.italic);
+            let font = named_font(sec.font.as_deref().unwrap_or(&cx.font), sec.bold, sec.italic);
             let lines: Vec<&str> = sec.text.split('\n').take(20).collect();
             let n = lines.len() as f32;
             for (j, line) in lines.iter().enumerate() {

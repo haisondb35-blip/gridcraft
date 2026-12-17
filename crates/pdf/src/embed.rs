@@ -125,7 +125,7 @@ impl Face {
     }
 
     /// Advance of glyph `g` in 1/1000 em.
-    fn width_1000(&self, g: u16) -> i64 {
+    pub(crate) fn width_1000(&self, g: u16) -> i64 {
         let adv = self.advances.get(usize::from(g)).copied().unwrap_or(0);
         (i64::from(adv) * 1000 + i64::from(self.units_per_em) / 2) / i64::from(self.units_per_em)
     }

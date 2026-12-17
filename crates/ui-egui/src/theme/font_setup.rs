@@ -70,6 +70,22 @@ pub fn ui_bold(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name(UI_BOLD.into()))
 }
 
+/// The built-in family standing in for a serif or monospace font that isn't bound. Each has one
+/// face, so bold and italic are imitated when drawn ([`crate::fonts::is_slanted`],
+/// [`crate::fonts::is_emboldened`]); every other name gets a cell role, which has all four.
+pub(crate) fn one_face_stand_in(name: &str) -> Option<&'static str> {
+    let lower = name.to_ascii_lowercase();
+    let mono = ["courier", "mono", "consolas"];
+    let serif = ["times", "georgia", "cambria", "garamond"];
+    if mono.iter().any(|m| lower.contains(m)) {
+        Some(MONO)
+    } else if serif.iter().any(|s| lower.contains(s)) || lower.contains("serif") && !lower.contains("sans") {
+        Some(SERIF)
+    } else {
+        None
+    }
+}
+
 /// The font family to use for a cell font name and weight.
 ///
 /// When the name is an installed font whose faces were bound by [`font_definitions`], that family
@@ -81,17 +97,8 @@ pub fn cell_family(name: &str, bold: bool, italic: bool) -> FontFamily {
     if crate::fonts::is_bound(&role) {
         return FontFamily::Name(role.into());
     }
-    let lower = name.to_ascii_lowercase();
-    if lower.contains("courier") || lower.contains("mono") || lower.contains("consolas") {
-        return FontFamily::Name(MONO.into());
-    }
-    if lower.contains("times")
-        || lower.contains("georgia")
-        || lower.contains("cambria")
-        || lower.contains("serif") && !lower.contains("sans")
-        || lower.contains("garamond")
-    {
-        return FontFamily::Name(SERIF.into());
+    if let Some(stand_in) = one_face_stand_in(name) {
+        return FontFamily::Name(stand_in.into());
     }
     FontFamily::Name(
         match (bold, italic) {

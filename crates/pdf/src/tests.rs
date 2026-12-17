@@ -1553,3 +1553,40 @@ fn latin_extended_letters_use_each_faces_own_resource() {
         assert!(find(&pdf, CID_BASE_FONT.as_bytes()).is_none(), "{name}: CJK font used");
     }
 }
+
+#[test]
+fn an_installed_font_draws_its_own_text() {
+    let font = installed::for_test(&ubuntu(), false, false).unwrap();
+    let mut d = PdfDoc::new();
+    let p = d.add_page(612.0, 792.0);
+    p.text(72.0, 72.0, 12.0, font, [0, 0, 0], "\u{110}\u{1A1}n v");
+    // Characters the face lacks go to the standard font.
+    p.text(72.0, 90.0, 12.0, font, [0, 0, 0], "a\u{65E5}");
+    let pdf = d.finish().unwrap();
+    let s = String::from_utf8_lossy(&pdf);
+    assert!(s.contains("/FontFile2") && s.contains("<0110>") && s.contains("<01A1>"));
+    assert!(s.contains(" 12 Tf") && !s.contains("/F1 12 Tf"), "no letter in Helvetica");
+    assert!(!s.contains("2 Tr"));
+    assert!(check_xref(&pdf).is_ok());
+    let face = embed::Face::parse(ubuntu(), 0).unwrap();
+    let g = face.glyphs("W")[0].1.unwrap();
+    assert_eq!(i64::from(font.char_width('W')), face.width_1000(g), "measured in its own widths");
+    assert_eq!(font.char_width('\u{65E5}'), Font::Helvetica.char_width('\u{65E5}'));
+}
+
+#[test]
+fn a_missing_bold_or_italic_face_is_imitated() {
+    let font = installed::for_test(&ubuntu(), true, true).unwrap();
+    let mut d = PdfDoc::new();
+    let p = d.add_page(612.0, 792.0);
+    p.text(72.0, 72.0, 36.0, font, [0, 0, 0], "Bold italic");
+    let c = p.content.clone();
+    assert!(c.contains("2 Tr") && c.contains("0 Tr") && c.contains("1 w"), "{c}");
+    assert!(c.contains("1 0 0.33"), "{c}");
+}
+
+#[test]
+fn installed_fonts_are_off_until_asked_for() {
+    assert_eq!(Font::installed("Arial", false, false), None);
+    assert_eq!(Font::installed("", true, false), None);
+}
