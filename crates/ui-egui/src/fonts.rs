@@ -216,7 +216,8 @@ fn catalog_now() -> Option<&'static [Face]> {
     CATALOG.get().map(Vec::as_slice)
 }
 
-/// Start cataloging the installed fonts on a background thread, so the first frame doesn't wait for
+/// Start cataloging the installed fonts (each app calls it once, as it creates its window; tests don't,
+/// as their windows share the process's bound fonts) on a background thread, so the first frame doesn't wait for
 /// it. `ctx` is repainted when the scan is done, so cells take their fonts without waiting for the
 /// next key or click. A no-op on wasm and after the scan has started.
 pub fn start_scan(ctx: &egui::Context) {

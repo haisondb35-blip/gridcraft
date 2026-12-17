@@ -84,7 +84,6 @@ impl SheetApp {
             craft_ui::fonts::load(ctx, theme::pinned_font_definitions());
             theme::apply(ctx, self.ui.dark);
         } else {
-            fonts::start_scan(ctx);
             SheetApp::setup_context_for_language(ctx, self.ui.dark, self.ui.language);
         }
         self.fonts_set = true;

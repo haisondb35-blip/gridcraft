@@ -686,6 +686,8 @@ fn main() -> eframe::Result<()> {
                     return Err("the app was already created".into());
                 };
                 gridcraft_ui_egui::framework::install(&cc.egui_ctx)?;
+                // Without it no cell is drawn or printed in its own font.
+                gridcraft_ui_egui::fonts::start_scan(&cc.egui_ctx);
                 SheetApp::setup_context_for_language(&cc.egui_ctx, app.ui.dark, app.ui.language);
                 // Each file's conversation with the assistant is remembered, in the folder all the
                 // Craft apps share (ArtCraft/AI).
