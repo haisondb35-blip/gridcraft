@@ -7862,10 +7862,10 @@ fn imported_pivot_chart_names_follow_edits_after_a_save() {
     literal.name = Some("\"(Title)\"".into());
     chart.series.push(literal);
     for (formula, name) in &refs {
-        wb.names.push(DefinedName { name: (*name).into(), scope: None, formula: formula.clone(), comment: String::new(), hidden: false });
+        wb.names_mut().push(DefinedName { name: (*name).into(), scope: None, formula: formula.clone(), comment: String::new(), hidden: false });
     }
     // A sheet-local name must not hide an explicitly workbook-scoped reference.
-    wb.names.push(DefinedName { name: "Title".into(), scope: Some(0), formula: "$A$2".into(), comment: String::new(), hidden: false });
+    wb.names_mut().push(DefinedName { name: "Title".into(), scope: Some(0), formula: "$A$2".into(), comment: String::new(), hidden: false });
     // Original fixture: write our own cell-reference caches, then change just c:f to names.
     // This keeps the import witness independent of named-cache emission on save. A title
     // name wrapped in parentheses must stay live while it is plotted and saved too.
@@ -8376,6 +8376,7 @@ fn file_properties_returns_only_builtin_fields_with_any_custom_properties() {
             "company": "Company",
             "keywords": "annual",
             "description": "Annual budget",
+            "category": "Finance",
         });
         assert_eq!(session.execute("file.properties", expected.clone()).unwrap(), expected, "{case}");
         assert_eq!(session.execute("file.properties", json!({})).unwrap(), expected, "{case}");
@@ -8977,6 +8978,10 @@ mod controls;
 mod equation;
 mod json_golden;
 mod macros;
+mod manual_mode;
+mod name_forms;
+mod name_recalc;
+mod name_trees;
 mod objects;
 mod python_cells;
 mod python_commands;
