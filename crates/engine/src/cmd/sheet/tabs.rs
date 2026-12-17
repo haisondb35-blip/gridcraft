@@ -402,14 +402,14 @@ fn move_to_book(s: &mut Session, i: usize, copy: bool, target: Option<usize>, to
             }
         }
         let at = to.unwrap_or(cx.wb.sheets.len()).min(cx.wb.sheets.len());
-        for nm in cx.wb.names.iter_mut() {
+        for nm in cx.wb.names_mut().iter_mut() {
             if let Some(sc) = nm.scope.as_mut()
                 && *sc >= at
             {
                 *sc += 1;
             }
         }
-        cx.wb.names.extend(names.iter().cloned().map(|nm| gridcraft_model::DefinedName { scope: Some(at), ..nm }));
+        cx.wb.names_mut().extend(names.iter().cloned().map(|nm| gridcraft_model::DefinedName { scope: Some(at), ..nm }));
         cx.wb.sheets.insert(at, Arc::new(sh));
         cx.wb.set_active_sheet(at);
         *cx.sel = crate::Selection::default();
