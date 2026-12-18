@@ -391,7 +391,8 @@ impl Drop for Assistant {
     }
 }
 
-/// 128 random bits as hex, from the standard library's randomly keyed hasher. Made when the
+/// 256 random bits as 64 hex digits (the CLI refuses a shorter token), from the standard
+/// library's randomly keyed hasher. Made when the
 /// first question is sent, in the desktop app only (the web build has no clock to read and runs
 /// no Claude Code).
 #[allow(clippy::disallowed_methods)]
@@ -405,7 +406,7 @@ fn random_token() -> String {
         h.write_u32(std::process::id());
         h.finish()
     };
-    format!("{:016x}{:016x}", part(1), part(2))
+    format!("{:016x}{:016x}{:016x}{:016x}", part(1), part(2), part(3), part(4))
 }
 
 impl Assistant {
@@ -1892,7 +1893,7 @@ mod tests {
     #[test]
     fn tokens_are_long_and_differ() {
         let (a, b) = (random_token(), random_token());
-        assert_eq!(a.len(), 32);
+        assert_eq!(a.len(), 64);
         assert_ne!(a, b);
     }
 }
