@@ -135,6 +135,53 @@ fn options_general(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
             .response
             .labelled_by(label.id);
         ui.end_row();
+        let label = ui.label(lang.tr("Default zoom for new workbooks"));
+        let mut zoom = app.session.prefs.default_zoom.clamp(10, 400);
+        if ui.add(egui::DragValue::new(&mut zoom).range(10..=400).suffix("%")).labelled_by(label.id).changed() {
+            app.run_or_alert("view.defaultZoom", json!({"percent": zoom}));
+        }
+        ui.end_row();
+
+        let currency = app.session.prefs.default_accounting_currency.clone();
+        let label = ui.label(lang.tr("Default currency"));
+        egui::ComboBox::from_id_salt("backstage_default_accounting_currency")
+            .width(160.0)
+            .selected_text(match currency.as_str() {
+                "EUR" => "EUR (€)",
+                "GBP" => "GBP (£)",
+                "CHF" => "CHF",
+                _ => "USD ($)",
+            })
+            .show_ui(ui, |ui| {
+                for (code, name) in [("USD", "USD ($)"), ("EUR", "EUR (€)"), ("GBP", "GBP (£)"), ("CHF", "CHF")] {
+                    if ui.selectable_label(currency.as_str() == code, name).clicked() {
+                        app.run_or_alert("options.defaultAccounting", json!({"currency": code}));
+                    }
+                }
+            })
+            .response
+            .labelled_by(label.id);
+        ui.end_row();
+
+        let position = app.session.prefs.accounting_symbol_position.clone();
+        let label = ui.label(lang.tr("Currency position"));
+        egui::ComboBox::from_id_salt("backstage_accounting_position")
+            .width(160.0)
+            .selected_text(lang.tr(match position.as_str() {
+                "before" => "Before number",
+                "after" => "After number",
+                _ => "Automatic",
+            }))
+            .show_ui(ui, |ui| {
+                for (value, name) in [("auto", "Automatic"), ("before", "Before number"), ("after", "After number")] {
+                    if ui.selectable_label(position.as_str() == value, lang.tr(name)).clicked() {
+                        app.run_or_alert("options.defaultAccounting", json!({"position": value}));
+                    }
+                }
+            })
+            .response
+            .labelled_by(label.id);
+        ui.end_row();
     });
     hint(
         ui,
