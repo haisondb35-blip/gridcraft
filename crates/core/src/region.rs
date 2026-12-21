@@ -642,6 +642,19 @@ pub fn default_region() -> &'static Region {
     &EN_US
 }
 
+/// `base` with the decimal and digit-group separators the system sets apart from its regional
+/// format (Windows: Settings › Time & language › Region › Regional format › Change formats), as
+/// Excel takes them. Everything else is `base`'s. A copy is made, and kept for the rest of the
+/// program, only when a separator differs; separators that would be the same character, or a
+/// decimal that is a digit, leave `base` as it is.
+pub fn with_separators(base: &'static Region, decimal: char, group: char) -> &'static Region {
+    let same = base.decimal == decimal && base.group == group;
+    if same || decimal == group || decimal.is_ascii_digit() || group.is_ascii_digit() {
+        return base;
+    }
+    Box::leak(Box::new(Region { decimal, group, ..*base }))
+}
+
 /// The region with exactly this tag (`pt-BR`; case and `_` don't matter).
 pub fn find(tag: &str) -> Option<&'static Region> {
     let t = tag.trim().replace('_', "-");
@@ -879,5 +892,17 @@ mod tests {
         let ch = find("de-CH").unwrap();
         assert!(ch.is_group('\'') && ch.is_group('\u{2019}'));
         assert!(!ch.is_group(' ') && !find("de-DE").unwrap().is_group('\''));
+    }
+
+    /// Windows set to a decimal comma and a dot between thousands, with an English format: what is
+    /// typed reads with those separators, and the format's dates stay as they were.
+    #[test]
+    fn system_separators_replace_the_formats_own() {
+        let region = with_separators(&EN_US, ',', '.');
+        let typed = crate::parse::parse_input_in("1.234,5", crate::DateSystem::D1900, region);
+        assert_eq!(typed.value, crate::Value::Number(1234.5), "{typed:?}");
+        assert_eq!(region.short_date, EN_US.short_date);
+        assert!(std::ptr::eq(with_separators(&EN_US, '.', ','), &EN_US), "the format's own separators make no copy");
+        assert!(std::ptr::eq(with_separators(&EN_US, ',', ','), &EN_US), "one character for both is refused");
     }
 }

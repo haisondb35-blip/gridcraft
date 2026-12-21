@@ -215,6 +215,24 @@ fn load_prefs(app: &mut SheetApp) {
     }
 }
 
+/// The region with the decimal and digit-group separators the system sets (Windows: Settings ›
+/// Time & language › Region), as Excel reads them, when they differ from `region`'s; `None` when
+/// they match or the system doesn't say. Only the default region follows the system: a region
+/// chosen on purpose (`view.region`) keeps its own separators. Not saved, so it follows the
+/// system's next change.
+fn system_separators(region: &'static gridcraft_engine::core::Region) -> Option<&'static gridcraft_engine::core::Region> {
+    use gridcraft_engine::core::region;
+    if region.tag != region::default_region().tag {
+        return None;
+    }
+    let system = craft_i18n::Region::system();
+    let base = region::lookup(&system.numbers);
+    let decimal = system.decimal.unwrap_or(base.decimal);
+    let group = system.grouping.flatten().unwrap_or(base.group);
+    let found = region::with_separators(region, decimal, group);
+    (!std::ptr::eq(found, region)).then_some(found)
+}
+
 /// Persist interface preferences and deliberate engine choices; session-only overrides are excluded.
 fn save_prefs(app: &SheetApp) {
     if !prefs_enabled() {
@@ -611,6 +629,8 @@ fn main() -> eframe::Result<()> {
     // or command-line file can perform its first recalculation.
     load_prefs(&mut app);
     if let Some(region) = parsed.region {
+        app.session.set_region_override(region);
+    } else if let Some(region) = system_separators(app.session.region()) {
         app.session.set_region_override(region);
     }
     if let Some(s) = &sample
