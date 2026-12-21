@@ -154,6 +154,10 @@ pub struct Backstage {
     pub fit_to_page: bool,
     /// Print: the previewed page (0-based).
     preview_page: usize,
+    /// Print: the preview shows the margins, which can be dragged.
+    show_margins: bool,
+    /// Print: a margin being dragged on the preview: (its index in the sheet's margins, inches).
+    margin_drag: Option<(usize, f32)>,
     /// Print: the preview for (document, revision, scope, the selection when it is the scope, fit to page).
     preview: Option<(PreviewKey, Json)>,
     /// Save As: the chosen file type (an extension from [`SAVE_TYPES`]).
@@ -185,6 +189,8 @@ impl Backstage {
             print_scope: PrintScope::ActiveSheets,
             fit_to_page: false,
             preview_page: 0,
+            show_margins: false,
+            margin_drag: None,
             preview: None,
             save_format: "xlsx",
             save_as_explicit: true,

@@ -63,6 +63,8 @@ pub(super) fn print(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &m
                 bs.preview_page = 0;
             }
             ui.add_space(8.0);
+            page_settings(app, ui, bs);
+            ui.add_space(8.0);
             if ui.link(lang.tr("Page Setup…")).clicked() {
                 app.open_dialog("pageSetup", json!({}));
             }
@@ -88,6 +90,9 @@ pub(super) fn print(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &m
             if let Some(d) = app.session.active() {
                 paint_page(p, rect, w, page, &d.wb, &t);
             }
+            if bs.show_margins {
+                margin_guides(app, ui, bs, rect, w, page, &t);
+            }
             let sheet = page.get("sheet").and_then(Json::as_str).unwrap_or("");
             let range = page.get("range").and_then(Json::as_str).unwrap_or("");
             ui.add_space(4.0);
@@ -108,6 +113,173 @@ pub(super) fn print(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &m
             });
         });
     });
+}
+
+/// Margin presets: (label, `pageLayout.margins` preset, left, right, top, bottom, header, footer in inches).
+const MARGIN_PRESETS: [(&str, &str, [f32; 6]); 3] = [
+    ("Normal Margins", "normal", [0.7, 0.7, 0.75, 0.75, 0.3, 0.3]),
+    ("Wide Margins", "wide", [1.0, 1.0, 1.0, 1.0, 0.5, 0.5]),
+    ("Narrow Margins", "narrow", [0.25, 0.25, 0.75, 0.75, 0.3, 0.3]),
+];
+
+/// The active sheet's orientation, paper size and margins, changed here through their Page
+/// Layout commands (so the preview follows), with Show Margins for dragging them on the preview.
+fn page_settings(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
+    use gridcraft_engine::model::Orientation;
+    let lang = app.ui.language;
+    let Some((orientation, paper, margins)) =
+        app.session.active().and_then(|d| d.wb.active()).map(|s| (s.print.orientation, s.print.paper.clone(), s.print.margins))
+    else {
+        return;
+    };
+    let orientations = [(Orientation::Portrait, "portrait", "Portrait Orientation"), (Orientation::Landscape, "landscape", "Landscape Orientation")];
+    let mut picked = orientation;
+    let shown = orientations.iter().find(|(o, ..)| *o == orientation).map_or("Portrait Orientation", |(.., label)| *label);
+    egui::ComboBox::from_id_salt("backstage_print_orientation")
+        .width(230.0)
+        .selected_text(lang.tr(shown))
+        .show_ui(ui, |ui| {
+            for (o, _, label) in orientations {
+                ui.selectable_value(&mut picked, o, lang.tr(label));
+            }
+        })
+        .response
+        .accessible_name(lang.tr("Orientation"));
+    if picked != orientation
+        && let Some((_, key, _)) = orientations.iter().find(|(o, ..)| *o == picked)
+    {
+        app.run_or_alert("pageLayout.orientation", json!({"orientation": key}));
+    }
+    ui.add_space(8.0);
+    let mut chosen: Option<&str> = None;
+    egui::ComboBox::from_id_salt("backstage_print_paper")
+        .width(230.0)
+        .selected_text(&paper)
+        .show_ui(ui, |ui| {
+            for (name, ..) in gridcraft_engine::model::paper::PAPERS {
+                if ui.selectable_label(name.eq_ignore_ascii_case(&paper), name).clicked() {
+                    chosen = Some(name);
+                }
+            }
+        })
+        .response
+        .accessible_name(lang.tr("Paper Size"));
+    if let Some(name) = chosen.filter(|name| !name.eq_ignore_ascii_case(&paper)) {
+        app.run_or_alert("pageLayout.size", json!({"paper": name}));
+    }
+    ui.add_space(8.0);
+    let same = |a: &[f32; 6], b: &[f32; 6]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 0.005);
+    let current = MARGIN_PRESETS.iter().find(|(_, _, m)| same(m, &margins)).map_or("Custom Margins", |(label, ..)| *label);
+    let mut action: Option<Option<&str>> = None;
+    egui::ComboBox::from_id_salt("backstage_print_margins")
+        .width(230.0)
+        .selected_text(lang.tr(current))
+        .show_ui(ui, |ui| {
+            for (label, preset, _) in MARGIN_PRESETS {
+                if ui.selectable_label(current == label, lang.tr(label)).clicked() {
+                    action = Some(Some(preset));
+                }
+            }
+            if ui.selectable_label(false, lang.tr("Custom Margins…")).clicked() {
+                action = Some(None);
+            }
+        })
+        .response
+        .accessible_name(lang.tr("Margins"));
+    match action {
+        Some(Some(preset)) => app.run_or_alert("pageLayout.margins", json!({"preset": preset})),
+        Some(None) => app.open_dialog("pageSetup", json!({})),
+        None => {}
+    }
+    ui.add_space(8.0);
+    ui.checkbox(&mut bs.show_margins, lang.tr("Show Margins")).on_hover_text(lang.tr("Show the margins on the preview; drag one to move it."));
+}
+
+/// The margin, header and footer lines over the previewed page, which a drag moves (the active
+/// sheet's pages only, as the Margins command changes the active sheet). The drag shows its
+/// distance from the paper's edge and applies on release, in one undo step.
+fn margin_guides(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, rect: Rect, paper_w: f32, page: &Json, t: &Tokens) {
+    let lang = app.ui.language;
+    let Some(d) = app.session.active() else { return };
+    let page_sheet = page.get("sheet").and_then(Json::as_str).and_then(|name| d.wb.sheet_index(name));
+    let editable = page_sheet == Some(d.wb.active_sheet());
+    let Some(sh) = page_sheet.and_then(|i| d.wb.sheet(i)) else { return };
+    let mut margins = sh.print.margins;
+    if let Some((i, inches)) = bs.margin_drag
+        && let Some(m) = margins.get_mut(i)
+    {
+        *m = inches;
+    }
+    let per_inch = rect.width() / paper_w * 72.0;
+    if !(per_inch.is_finite() && per_inch > 0.0) {
+        return;
+    }
+    let inches = |i: usize| margins.get(i).copied().filter(|m| m.is_finite()).unwrap_or(0.0).max(0.0);
+    // (index, key, name, vertical line, distance measured from the far edge)
+    let guides = [
+        (0, "left", "Left margin", true, false),
+        (1, "right", "Right margin", true, true),
+        (2, "top", "Top margin", false, false),
+        (3, "bottom", "Bottom margin", false, true),
+        (4, "header", "Header margin", false, false),
+        (5, "footer", "Footer margin", false, true),
+    ];
+    let line_at = |i: usize, vertical: bool, far: bool| {
+        let d = inches(i) * per_inch;
+        match (vertical, far) {
+            (true, false) => rect.left() + d,
+            (true, true) => rect.right() - d,
+            (false, false) => rect.top() + d,
+            (false, true) => rect.bottom() - d,
+        }
+    };
+    let p = ui.painter().with_clip_rect(rect);
+    for (i, key, name, vertical, far) in guides {
+        let at = line_at(i, vertical, far);
+        let header_line = i >= 4;
+        let colour = if header_line { t.text_dim } else { t.accent };
+        let (a, b) = if vertical { (pos2(at, rect.top()), pos2(at, rect.bottom())) } else { (pos2(rect.left(), at), pos2(rect.right(), at)) };
+        p.line_segment([a, b], Stroke::new(1.0, colour));
+        if !editable {
+            continue;
+        }
+        let grip = if vertical {
+            Rect::from_min_max(pos2(at - 4.0, rect.top()), pos2(at + 4.0, rect.bottom()))
+        } else {
+            Rect::from_min_max(pos2(rect.left(), at - 4.0), pos2(rect.right(), at + 4.0))
+        };
+        let response = ui.interact(grip, ui.scope_id().with(("print_margin", i)), Sense::drag());
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, lang.tr(name)));
+        if response.hovered() || response.dragged() {
+            ui.ctx().set_cursor_icon(if vertical { egui::CursorIcon::ResizeHorizontal } else { egui::CursorIcon::ResizeVertical });
+        }
+        if response.dragged()
+            && let Some(pointer) = response.interact_pointer_pos()
+        {
+            let along = if vertical { pointer.x } else { pointer.y };
+            let edge = match (vertical, far) {
+                (true, false) => along - rect.left(),
+                (true, true) => rect.right() - along,
+                (false, false) => along - rect.top(),
+                (false, true) => rect.bottom() - along,
+            };
+            // At most half the paper across the line, so the opposite margins can't cross.
+            let span = if vertical { rect.width() } else { rect.height() } / per_inch;
+            let value = (edge / per_inch).clamp(0.0, span / 2.0);
+            bs.margin_drag = Some((i, (value * 100.0).round() / 100.0));
+        }
+        if response.dragged() || response.hovered() {
+            let value = inches(i);
+            response.clone().on_hover_text(format!("{}: {value:.2}\" ({:.2} cm)", lang.tr(name), value * 2.54));
+        }
+        if response.drag_stopped()
+            && let Some((dragged, value)) = bs.margin_drag.take()
+            && dragged == i
+        {
+            app.run_or_alert("pageLayout.margins", json!({ key: value }));
+            return;
+        }
+    }
 }
 
 /// Most rows and columns one preview page draws (a page holds far fewer at any readable scale).
