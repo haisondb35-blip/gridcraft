@@ -633,6 +633,8 @@ fn main() -> eframe::Result<()> {
     } else if let Some(region) = system_separators(app.session.region()) {
         app.session.set_region_override(region);
     }
+    // As in Excel, a region with a decimal comma types formulas as `=ROUND(1,5;0)`.
+    gridcraft_ui_egui::i18n::set_decimal_comma(app.session.region().decimal == ',');
     if let Some(s) = &sample
         && let Err(e) = app.session.execute("file.new", json!({"sample": s}))
     {

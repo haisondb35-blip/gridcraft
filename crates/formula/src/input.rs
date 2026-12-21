@@ -11,6 +11,9 @@ pub enum FormulaLocale {
     En,
     Es,
     Pl,
+    /// English function names with the separators of a region whose decimal is a comma: `;`
+    /// between arguments and `,` before decimals, as Excel types them under such a region.
+    EnDecimalComma,
 }
 
 const SPANISH: &[(&str, &str)] = &[
@@ -38,7 +41,7 @@ impl FormulaLocale {
     /// `(English, localized)` function names; functions not listed keep their English name.
     pub fn aliases(self) -> &'static [(&'static str, &'static str)] {
         match self {
-            Self::En => &[],
+            Self::En | Self::EnDecimalComma => &[],
             Self::Es => SPANISH,
             Self::Pl => pl::FUNCTIONS,
         }
@@ -137,7 +140,7 @@ impl FormulaLocale {
     /// The localized spellings of TRUE and FALSE.
     fn boolean_names(self) -> (&'static str, &'static str) {
         match self {
-            Self::En => ("TRUE", "FALSE"),
+            Self::En | Self::EnDecimalComma => ("TRUE", "FALSE"),
             Self::Es => ("VERDADERO", "FALSO"),
             Self::Pl => ("PRAWDA", "FAŁSZ"),
         }

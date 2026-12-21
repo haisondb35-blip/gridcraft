@@ -63,7 +63,16 @@ impl SheetApp {
         } else {
             match sh.cell(at) {
                 Some(c) if c.formula.is_some() => formula_locale::display(&c.input_text(), locale, &d.wb, d.wb.active_sheet()),
-                _ => gridcraft_engine::display::edit_text(&d.wb, sh, at),
+                _ => {
+                    let raw = gridcraft_engine::display::edit_text(&d.wb, sh, at);
+                    // A region with a decimal comma edits numbers as it types them (`1,5`).
+                    let number = sh.cell(at).is_some_and(|c| matches!(c.value, gridcraft_engine::core::Value::Number(_)));
+                    if locale == gridcraft_engine::formula::FormulaLocale::EnDecimalComma && number && raw.parse::<f64>().is_ok() {
+                        raw.replace('.', ",")
+                    } else {
+                        raw
+                    }
+                }
             }
         };
         let (text, replace) = match text {

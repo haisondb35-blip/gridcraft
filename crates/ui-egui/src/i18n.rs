@@ -56,6 +56,15 @@ pub enum Language {
     Ro,
 }
 
+/// Set at start-up when the region's decimal separator is a comma: formulas are then typed with
+/// `;` between arguments and `,` before decimals, in every language without its own syntax.
+static DECIMAL_COMMA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Types formulas and numbers with a decimal comma (and `;` between arguments) from now on.
+pub fn set_decimal_comma(on: bool) {
+    DECIMAL_COMMA.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 impl Language {
     pub const ALL: [Self; 19] = [
         Self::En,
@@ -190,6 +199,7 @@ impl Language {
         match self {
             Self::Es => gridcraft_engine::formula::FormulaLocale::Es,
             Self::Pl => gridcraft_engine::formula::FormulaLocale::Pl,
+            _ if DECIMAL_COMMA.load(std::sync::atomic::Ordering::Relaxed) => gridcraft_engine::formula::FormulaLocale::EnDecimalComma,
             _ => gridcraft_engine::formula::FormulaLocale::En,
         }
     }

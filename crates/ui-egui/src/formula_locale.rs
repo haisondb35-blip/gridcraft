@@ -23,9 +23,17 @@ pub(crate) fn canonical(
     }
     let body = text;
     // Decimal-comma number entry follows the same preference, without rewriting text or dates.
-    let normalized = body.trim().replace(locale.decimal_separator(), ".");
-    let number = normalized.strip_suffix('%').unwrap_or(&normalized);
-    let is_number = number.parse::<f64>().is_ok_and(f64::is_finite);
+    let plain = |text: &str| text.strip_suffix('%').unwrap_or(text).parse::<f64>().is_ok_and(f64::is_finite);
+    let mut normalized = body.trim().replace(locale.decimal_separator(), ".");
+    // Digit groups typed with the region's group separator (`1.234,5`) read as one number.
+    let group = wb.region.group;
+    if !plain(&normalized) && wb.region.decimal == locale.decimal_separator() && group != locale.decimal_separator() {
+        let ungrouped = body.trim().replace(group, "").replace(locale.decimal_separator(), ".");
+        if plain(&ungrouped) {
+            normalized = ungrouped;
+        }
+    }
+    let is_number = plain(&normalized);
     // Same formula detection as the engine's `input_to_cell` (no trimming: " =1" is text): a `+`
     // or `-` entry is a formula when it reads as one and text when it doesn't, and a signed number
     // in this locale (`-1,5`) is a number. The apostrophe keeps the engine from reading such text
@@ -313,5 +321,18 @@ mod tests {
         assert_eq!(entry("--").as_deref(), Some("'--"));
         assert_eq!(entry("+34 612 345 678").as_deref(), Some("'+34 612 345 678"));
         assert_eq!(entry("=--"), None);
+    }
+
+    #[test]
+    fn a_decimal_comma_region_types_english_formulas_with_semicolons() {
+        use gridcraft_engine::core::region;
+        let mut wb = Workbook::new();
+        wb.region = region::with_separators(region::default_region(), ',', '.');
+        let at = CellRef::parse("A1").unwrap();
+        let entry = |text: &str| canonical(text, FormulaLocale::EnDecimalComma, &wb, 0, at).ok();
+        assert_eq!(entry("=ROUND(1,25;1)").as_deref(), Some("=ROUND(1.25,1)"));
+        assert_eq!(entry("1,5").as_deref(), Some("1.5"));
+        assert_eq!(entry("1.234,5").as_deref(), Some("1234.5"));
+        assert_eq!(display("=ROUND(1.25,1)", FormulaLocale::EnDecimalComma, &wb, 0), "=ROUND(1,25;1)");
     }
 }
