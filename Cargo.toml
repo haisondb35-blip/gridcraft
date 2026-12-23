@@ -4,7 +4,7 @@ members = ["crates/*", "apps/*", "xtask"]
 default-members = ["crates/*", "apps/gridcraft", "apps/gridcraft-cli", "xtask"]
 
 [workspace.package]
-version = "0.20.28"
+version = "0.20.29"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.95"
@@ -167,5 +167,4 @@ winit = { git = "https://github.com/storytold/winit.git", rev = "60d49bec0ab21a0
 # craft-pdf calls into craft-libs' vendored hayro crates (vendor/), which craft-libs selects
 # with its own [patch.crates-io]; a dependency's patches do not apply here, so repeat them.
 # Same revision as every other craft-libs crate.
-hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "=0.7.2" }
 hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "=0.3.0" }
