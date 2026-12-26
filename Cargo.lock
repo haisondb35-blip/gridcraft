@@ -1386,6 +1386,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "craft-i18n-build"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
+
+[[package]]
 name = "craft-jpeg"
 version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
@@ -3166,7 +3171,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "arboard",
  "chrono",
@@ -3200,7 +3205,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-calc"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "gridcraft-core",
  "gridcraft-formula",
@@ -3212,7 +3217,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-chart"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "gridcraft-calc",
  "gridcraft-core",
@@ -3224,7 +3229,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-cli"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "clap",
  "clap_complete",
@@ -3242,7 +3247,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-core"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "chrono",
  "js-sys",
@@ -3265,7 +3270,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-engine"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "cap-std",
  "craft-csv",
@@ -3299,7 +3304,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-formula"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "gridcraft-core",
  "serde",
@@ -3309,7 +3314,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-functions"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "gridcraft-core",
  "regex",
@@ -3317,7 +3322,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-math"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "ratex-font",
  "ratex-layout",
@@ -3327,7 +3332,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-mcp"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "craft-automation",
  "craft-control",
@@ -3341,7 +3346,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-metafile"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "image",
  "kurbo",
@@ -3352,7 +3357,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-model"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "gridcraft-core",
  "gridcraft-formula",
@@ -3366,14 +3371,14 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-numfmt"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "gridcraft-core",
 ]
 
 [[package]]
 name = "gridcraft-pdf"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "craft-font-catalog",
  "craft-pdf",
@@ -3387,7 +3392,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-sandbox"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "landlock",
  "libc",
@@ -3398,13 +3403,15 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-ui-egui"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "craft-automation",
  "craft-behavior",
  "craft-control",
  "craft-fonts-build",
  "craft-host",
+ "craft-i18n",
+ "craft-i18n-build",
  "craft-keymap",
  "craft-print",
  "craft-sync",
@@ -3438,7 +3445,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-web"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "craft-ui",
  "craft-web-api",
@@ -3458,7 +3465,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-xlsx"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "craft-cfb",
  "craft-csv",
@@ -8253,9 +8260,11 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.20.31"
+version = "0.20.32"
 dependencies = [
  "craft-fonts-build",
+ "craft-i18n",
+ "craft-i18n-build",
  "gridcraft-engine",
  "serde_json",
 ]

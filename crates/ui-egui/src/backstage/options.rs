@@ -62,6 +62,68 @@ pub(super) fn options(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
     });
 }
 
+/// Set the column width for future blank workbooks without changing open files.
+fn new_workbook_width_option(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
+    let width = app.session.prefs.new_workbook_column_width();
+    let separator = lang.ui_decimal_separator();
+    let display_width = width.to_string().replace('.', &separator.to_string());
+    ui.horizontal(|ui| {
+        let label = ui.label(lang.tr("Default column width for new workbooks (pixels)"));
+        let id = ui.make_persistent_id("backstage_new_workbook_default_width");
+        let draft_id = id.with("draft");
+        let edited_id = id.with("edited");
+        let drawn_id = id.with("drawn");
+        // A draft is only live while the field was drawn in the previous pass; egui can drop focus
+        // without the field seeing it (the page closed), which would leave a stale draft behind.
+        let pass = ui.ctx().cumulative_pass_nr();
+        let drawn_last_pass = ui.data_mut(|d| d.get_temp::<u64>(drawn_id)).is_some_and(|p| p + 1 >= pass);
+        ui.data_mut(|d| d.insert_temp(drawn_id, pass));
+        if !drawn_last_pass {
+            ui.data_mut(|d| {
+                d.remove::<String>(draft_id);
+                d.remove::<bool>(edited_id);
+            });
+        }
+        let mut text = ui.data_mut(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| display_width.clone());
+        let response = ui.add(egui::TextEdit::singleline(&mut text).id(id).desired_width(80.0)).labelled_by(label.id);
+        let edited = ui.data_mut(|d| d.get_temp::<bool>(edited_id)).unwrap_or(false) || response.changed();
+        if response.lost_focus() {
+            ui.data_mut(|d| {
+                d.remove::<String>(draft_id);
+                d.remove::<bool>(edited_id);
+            });
+            if ui.input(|i| i.key_pressed(egui::Key::Escape)) || !edited {
+                return;
+            }
+            let trimmed = text.trim();
+            let parsed = if separator == ',' && trimmed.contains('.') {
+                None
+            } else {
+                trimmed.replace(separator, ".").parse::<f64>().ok().filter(|w| w.is_finite() && (0.0..=1800.0).contains(w))
+            };
+            match parsed {
+                Some(w) if (w as f32) != width => {
+                    app.run_or_alert("options.newWorkbookColumnWidth", json!({"width": w}));
+                }
+                Some(_) => {}
+                None => refuse(app, ui, "Default column width must be a number from 0 to 1800 pixels."),
+            }
+        } else if response.has_focus() {
+            ui.data_mut(|d| {
+                d.insert_temp(draft_id, text);
+                if edited {
+                    d.insert_temp(edited_id, true);
+                }
+            });
+        } else {
+            ui.data_mut(|d| {
+                d.remove::<String>(draft_id);
+                d.remove::<bool>(edited_id);
+            });
+        }
+    });
+}
+
 /// The Agents section: the shared Agents page over the saved agent settings, with the suite's
 /// `AI-MCP` flag (the ArtCraft Launcher's switch decides; the page has no switch of its own).
 /// A change runs `options.agents`, which saves it where `gridcraft-cli mcp` reads it.
@@ -232,6 +294,8 @@ fn options_general(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
         }
         ui.end_row();
     });
+    ui.add_space(6.0);
+    new_workbook_width_option(app, ui, lang);
     ui.add_space(16.0);
     section(ui, lang, "Personalize");
     ui.horizontal(|ui| {
