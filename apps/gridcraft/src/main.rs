@@ -35,6 +35,7 @@ mod opener;
 mod print;
 mod process_identity;
 mod profile_root;
+mod start_failure;
 
 use gridcraft_engine::Session;
 use gridcraft_ui_egui::doc_windows::DocWindows;
@@ -854,6 +855,10 @@ fn main() -> eframe::Result<()> {
     // where the event loop returns this is also the end of a clean exit. `finish_once` makes the
     // second of the two calls a no-op, so a successor's record is never touched.
     nightly_session::finish_once(&session_watch, nightly_notice_shown);
+    // Say why instead of exiting silently (`start_failure`).
+    if let Err(e) = &result {
+        start_failure::report(e);
+    }
     result
 }
 
