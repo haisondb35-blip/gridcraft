@@ -1071,6 +1071,19 @@ fn other_compound_files_are_not_called_encrypted() {
 /// Save As CSV/TSV writes cells as displayed: number formats applied, formula results,
 /// whole values in narrow columns (never `#####`), quoting unchanged.
 #[test]
+fn csv_with_accents_starts_with_a_byte_order_mark_and_reopens_the_same() {
+    let mut wb = Workbook::new();
+    wb.sheet_mut(0).unwrap().set_value(CellRef::parse("A1").unwrap(), gridcraft_core::Value::text("Đỗ Văn Đức"));
+    let bytes = save_bytes(&wb, "staff.csv").unwrap();
+    assert!(bytes.starts_with(b"\xEF\xBB\xBF"), "Excel needs the mark to read UTF-8");
+    let (back, _) = open_bytes("staff.csv", &bytes).unwrap();
+    assert_eq!(save_bytes(&back, "staff.csv").unwrap(), bytes, "saving again gives the same file");
+    let mut plain = Workbook::new();
+    plain.sheet_mut(0).unwrap().set_value(CellRef::parse("A1").unwrap(), gridcraft_core::Value::text("plain"));
+    assert!(!save_bytes(&plain, "plain.csv").unwrap().starts_with(b"\xEF"), "ASCII stays as it was");
+}
+
+#[test]
 fn csv_writes_displayed_text() {
     use gridcraft_core::{CellError, Value};
     use gridcraft_model::{Cell, Formula, LineInfo, NumFmt, StyleId};

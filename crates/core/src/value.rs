@@ -5,6 +5,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
+use unicode_normalization::UnicodeNormalization;
 
 /// Excel's error values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -444,9 +445,41 @@ fn digit(c: char) -> Option<(u16, char)> {
     char::from_u32(u32::from(c) - zero + u32::from('0')).map(|d| (script, d))
 }
 
+/// Combining marks on Latin letters (U+0300 to U+036F): like Arabic marks, letter order skips
+/// them and the second level ranks them, so `â` sorts beside `a`, not after `z`.
+fn latin_mark(c: char) -> bool {
+    matches!(c, '\u{0300}'..='\u{036F}')
+}
+
+/// A Latin letter with marks, as its base letter and its marks (`ầ` is `a` with U+0302 and U+0300);
+/// `None` for anything else.
+fn latin_parts(c: char) -> Option<(char, impl Iterator<Item = char>)> {
+    if c.is_ascii() || !c.is_alphabetic() {
+        return None;
+    }
+    let mut parts = std::iter::once(c).nfd();
+    let base = parts.next().filter(char::is_ascii_alphabetic)?;
+    Some((base, parts.filter(|&m| latin_mark(m))))
+}
+
+/// Above every letter: `đ` is `d` followed by this, so it sorts after every `d…` word and before `e`.
+const AFTER_LETTERS: char = '\u{10FFFF}';
+
 /// The characters that decide text order before any tie-break.
 fn primary_chars(s: &str) -> impl Iterator<Item = char> + '_ {
-    lowercase_chars(s).filter_map(|c| if ignorable(c) || arabic_mark_rank(c).is_some() { None } else { Some(digit(c).map_or(c, |(_, d)| d)) })
+    lowercase_chars(s)
+        .filter(|&c| !(ignorable(c) || arabic_mark_rank(c).is_some() || latin_mark(c)))
+        .flat_map(|c| match c {
+            '\u{0111}' => [Some('d'), Some(AFTER_LETTERS)],
+            _ => [Some(latin_parts(c).map_or_else(|| digit(c).map_or(c, |(_, d)| d), |(base, _)| base)), None],
+        })
+        .flatten()
+}
+
+/// The second-level weight of a Latin combining mark: after the Arabic marks' ranks, so an
+/// unmarked letter still sorts first.
+fn latin_mark_weight(m: char) -> u16 {
+    u16::try_from(u32::from(m) - 0x0300).map_or(u16::MAX, |n| 100 + n)
 }
 
 /// The second level, for text whose primary characters are equal: per letter, its digit script and
@@ -455,11 +488,17 @@ fn primary_chars(s: &str) -> impl Iterator<Item = char> + '_ {
 fn secondary_weights(s: &str) -> impl Iterator<Item = u16> + '_ {
     lowercase_chars(s)
         .filter(|&c| !ignorable(c))
-        .flat_map(|c| match arabic_mark_rank(c) {
-            Some(rank) => [Some(rank.saturating_add(1)), None],
-            None => [Some(0), Some(digit(c).map_or(0, |(script, _)| script))],
+        .flat_map(|c| {
+            let marks: Vec<u16> = match latin_parts(c) {
+                Some((_, marks)) => marks.map(latin_mark_weight).collect(),
+                None if latin_mark(c) => return vec![latin_mark_weight(c)],
+                None => Vec::new(),
+            };
+            match arabic_mark_rank(c) {
+                Some(rank) => vec![rank.saturating_add(1)],
+                None => [0, digit(c).map_or(0, |(script, _)| script)].into_iter().chain(marks).collect(),
+            }
         })
-        .flatten()
         .chain(std::iter::once(0))
 }
 
@@ -906,5 +945,19 @@ mod tests {
         let row = Array::row(vec![1.0.into(), 2.0.into()]);
         assert_eq!(row.get_broadcast(5, 1), Value::Number(2.0));
         Ok(())
+    }
+
+    #[test]
+    fn vietnamese_names_sort_by_the_letter_under_the_marks() {
+        let mut names = ["Trần Bình", "Đỗ Văn Đức", "Âu Quốc Bảo", "Dương Minh Châu", "Ân Thị Lan", "Nguyễn Thị Ánh", "Zô"];
+        names.sort_by(|a, b| compare_text(a, b));
+        assert_eq!(names, ["Ân Thị Lan", "Âu Quốc Bảo", "Dương Minh Châu", "Đỗ Văn Đức", "Nguyễn Thị Ánh", "Trần Bình", "Zô"]);
+        // A mark only breaks a tie between the same letters; it never makes the letter another one.
+        assert_eq!(compare_text("ba", "bá"), Ordering::Less);
+        assert_eq!(compare_text("bá", "bb"), Ordering::Less);
+        assert_eq!(compare_text("dz", "đa"), Ordering::Less);
+        assert_eq!(compare_text("đz", "e"), Ordering::Less);
+        // Precomposed and decomposed spellings of the same word sit together.
+        assert_eq!(compare_text("A\u{0301}nh", "B"), Ordering::Less);
     }
 }

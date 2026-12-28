@@ -660,13 +660,16 @@ pub fn source_path(path: &str) -> Option<std::path::PathBuf> {
 /// the same value (every integer below 1e16 exactly, so long identifiers survive); small numbers
 /// that `&` writes in scientific notation as their 15 digits in full.
 /// `delimiter` `None` writes a tab-separated file (`.tsv`, `.txt`).
+/// A CSV with text beyond ASCII starts with a UTF-8 byte order mark, as Excel's CSV UTF-8 does:
+/// without it, Excel opening the file reads the accents (`Đức`) in the system's code page.
 fn csv(wb: &Workbook, sh: &Sheet, delimiter: Option<u8>) -> Result<Vec<u8>> {
     let text = |c| crate::display::value_text(wb, sh, c);
-    match delimiter {
+    let bytes = match delimiter {
         Some(d) => gridcraft_xlsx::write_csv_with_min_columns(sh, d, sh.csv_min_columns, text),
         None => gridcraft_xlsx::write_tsv(sh, text),
     }
-    .map_err(|e| EngineError::Other(e.to_string()))
+    .map_err(|e| EngineError::Other(e.to_string()))?;
+    Ok(if delimiter.is_some() && !bytes.is_ascii() { [&b"\xEF\xBB\xBF"[..], &bytes].concat() } else { bytes })
 }
 
 /// The active sheet as CSV of raw cell values, for automation: numbers at full precision, dates and
