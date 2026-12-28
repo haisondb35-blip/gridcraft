@@ -1490,11 +1490,13 @@ pub fn pane(app: &mut crate::SheetApp, ui: &mut egui::Ui) {
     }
     ui.horizontal(|ui| {
         let mut chosen = a.provider;
-        egui::ComboBox::from_id_salt("assistant_provider").selected_text(chosen.label()).show_ui(ui, |ui| {
+        let provider = egui::ComboBox::from_id_salt("assistant_provider").selected_text(chosen.label()).show_ui(ui, |ui| {
             for p in Provider::ALL {
                 ui.selectable_value(&mut chosen, p, p.label());
             }
         });
+        // The list names itself to screen readers: it shows only its choice.
+        provider.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Assistant"));
         if chosen != a.provider {
             a.set_provider(chosen);
             if let Some(store) = &a.memory {
@@ -1503,11 +1505,12 @@ pub fn pane(app: &mut crate::SheetApp, ui: &mut egui::Ui) {
         }
         if a.provider == Provider::Claude {
             let mut model = a.model;
-            egui::ComboBox::from_id_salt("assistant_model").selected_text(model.label()).show_ui(ui, |ui| {
+            let list = egui::ComboBox::from_id_salt("assistant_model").selected_text(model.label()).show_ui(ui, |ui| {
                 for m in ClaudeModel::ALL {
                     ui.selectable_value(&mut model, m, m.label());
                 }
             });
+            list.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Model"));
             if model != a.model {
                 a.model = model;
                 if let Some(store) = &a.memory {

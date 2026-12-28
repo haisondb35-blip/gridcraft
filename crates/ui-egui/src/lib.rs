@@ -451,6 +451,8 @@ pub fn cell(r: u32, c: u32) -> CellRef {
 }
 
 #[cfg(test)]
+mod assistant_input_keys_tests;
+#[cfg(test)]
 mod viewport_command_tests {
     use super::parse_resize_direction;
 
