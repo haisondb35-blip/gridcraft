@@ -891,14 +891,17 @@ fn info(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
         });
         ui.add_space(14.0);
         section(ui, lang, "Related Documents");
-        if let Some(f) = &folder {
-            if ui.link_action(lang.tr("Open File Location")).on_hover_text(f).clicked()
-                && let Some(open) = &app.services.open_url
-            {
-                open(f);
-            }
-        } else {
-            dim(ui, lang.tr("Not saved yet"));
+        // The workbook's path (or that it has none yet) can be selected and copied.
+        egui::Grid::new("backstage_location").num_columns(2).spacing(vec2(18.0, 8.0)).show(ui, |ui| {
+            ui.caption(RichText::new(lang.tr("Location")).color(t.text_dim));
+            ui.add(egui::Label::new(path.as_deref().unwrap_or(lang.tr("Not saved yet"))).selectable(true));
+            ui.end_row();
+        });
+        if let Some(f) = &folder
+            && ui.link_action(lang.tr("Open File Location")).on_hover_text(f).clicked()
+            && let Some(open) = &app.services.open_url
+        {
+            open(f);
         }
     });
     if let Some(id) = open_dialog {
