@@ -913,6 +913,9 @@ fn enter_selects_radio_buttons_outside_dialogs_in_file_options() {
     h.run_steps(3);
     h.get_by_role_and_label(Role::Button, "Options").click();
     h.run_steps(4);
+    // Our Options view lists its settings in panes; Calculation Options are on Formulas.
+    h.get_by_role_and_label(Role::Button, "Formulas").click();
+    h.run_steps(3);
 
     assert_eq!(h.state().session.active().unwrap().wb.calc.mode, gridcraft_engine::model::CalcMode::Automatic);
     h.get_by_role_and_label(Role::RadioButton, "Manual").focus();
