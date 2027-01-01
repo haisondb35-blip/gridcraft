@@ -29,6 +29,7 @@ pub mod code_editor;
 mod combo_menu;
 pub mod control;
 pub mod control_ui;
+mod controls;
 mod craft_fonts_policy;
 pub mod credits;
 pub mod dialogs;

@@ -1,4 +1,5 @@
 use super::{Backstage, Key, Language, Modifiers, RichText, Sense, SheetApp, Tokens, Ui, dim, i18n, json, section, theme, vec2};
+use crate::controls::EditorUi as _;
 
 /// File › Options panes, in order (Excel's list, with the ones GridCraft has settings for).
 pub(crate) const OPTION_PANES: [(&str, &str); 7] = [
@@ -52,7 +53,7 @@ pub(super) fn options(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
                 "advanced" => options_advanced(app, ui),
                 "agents" => {
                     section(ui, lang, "Agents");
-                    ui.label(lang.tr("Every command is available to scripts and AI agents: run `gridcraft-cli mcp` for an MCP server, or start the app with `--control <port>` for the JSON control channel."));
+                    ui.caption(lang.tr("Every command is available to scripts and AI agents: run `gridcraft-cli mcp` for an MCP server, or start the app with `--control <port>` for the JSON control channel."));
                     #[cfg(not(target_arch = "wasm32"))]
                     agents_options(app, ui);
                 }
@@ -68,7 +69,7 @@ fn new_workbook_width_option(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
     let separator = lang.ui_decimal_separator();
     let display_width = width.to_string().replace('.', &separator.to_string());
     ui.horizontal(|ui| {
-        let label = ui.label(lang.tr("Default column width for new workbooks (pixels)"));
+        let label = ui.caption(lang.tr("Default column width for new workbooks (pixels)"));
         let id = ui.make_persistent_id("backstage_new_workbook_default_width");
         let draft_id = id.with("draft");
         let edited_id = id.with("edited");
@@ -152,26 +153,26 @@ fn agents_options(app: &mut SheetApp, ui: &mut Ui) {
 
 fn hint(ui: &mut Ui, text: &str) {
     let t = Tokens::get(ui.ctx());
-    ui.label(RichText::new(text).font(theme::ui_font(11.5)).color(t.text_dim));
+    ui.caption(RichText::new(text).font(theme::ui_font(11.5)).color(t.text_dim));
 }
 
 fn options_general(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
     let lang = app.ui.language;
     section(ui, lang, "Interface");
     egui::Grid::new("options_interface").num_columns(2).spacing(vec2(18.0, 10.0)).show(ui, |ui| {
-        let label = ui.label(lang.tr("Display theme"));
+        let label = ui.caption(lang.tr("Display theme"));
         let mode = app.ui.theme_mode();
         let current = match mode {
             "system" => "System",
             "dark" => "Dark",
             _ => "Light",
         };
-        egui::ComboBox::from_id_salt("backstage_theme")
+        crate::controls::Picker::new("backstage_theme")
             .width(200.0)
             .selected_text(lang.tr(current))
             .show_ui(ui, |ui| {
                 for (value, label) in [("system", "System"), ("light", "Light"), ("dark", "Dark")] {
-                    if ui.selectable_label(mode == value, lang.tr(label)).clicked() {
+                    if ui.choice(mode == value, lang.tr(label)).clicked() {
                         app.run_or_alert("view.theme", json!({"mode": value}));
                     }
                 }
@@ -181,15 +182,15 @@ fn options_general(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
         ui.end_row();
         // Interface size (#230), as in the View tab: the ribbon, its buttons, menus and dialogs
         // grow together, on top of the desktop's scale.
-        let label = ui.label(lang.tr("Interface size"));
+        let label = ui.caption(lang.tr("Interface size"));
         let size = app.ui.interface_scale;
         let text = |v: u16| if v == 100 { lang.tr("Auto").to_string() } else { format!("{v}%") };
-        egui::ComboBox::from_id_salt("backstage_interface_size")
+        crate::controls::Picker::new("backstage_interface_size")
             .width(200.0)
             .selected_text(text(size))
             .show_ui(ui, |ui| {
                 for v in [100, 75, 90, 110, 125, 150, 175, 200] {
-                    if ui.selectable_label(v == size, text(v)).clicked() {
+                    if ui.choice(v == size, text(v)).clicked() {
                         app.run_or_alert("view.interfaceScale", json!({"percent": v}));
                     }
                 }
@@ -199,16 +200,16 @@ fn options_general(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
         ui.end_row();
         #[cfg(not(target_arch = "wasm32"))]
         regional_format(app, ui, lang);
-        let label = ui.label(lang.tr("Default zoom for new workbooks"));
+        let label = ui.caption(lang.tr("Default zoom for new workbooks"));
         let mut zoom = app.session.prefs.default_zoom.clamp(10, 400);
-        if ui.add(egui::DragValue::new(&mut zoom).range(10..=400).suffix("%")).labelled_by(label.id).changed() {
+        if ui.add(crate::controls::number::Number::new(&mut zoom).range(10..=400).suffix("%")).labelled_by(label.id).changed() {
             app.run_or_alert("view.defaultZoom", json!({"percent": zoom}));
         }
         ui.end_row();
 
         let currency = app.session.prefs.default_accounting_currency.clone();
-        let label = ui.label(lang.tr("Default currency"));
-        egui::ComboBox::from_id_salt("backstage_default_accounting_currency")
+        let label = ui.caption(lang.tr("Default currency"));
+        crate::controls::Picker::new("backstage_default_accounting_currency")
             .width(160.0)
             .selected_text(match currency.as_str() {
                 "EUR" => "EUR (€)",
@@ -218,7 +219,7 @@ fn options_general(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
             })
             .show_ui(ui, |ui| {
                 for (code, name) in [("USD", "USD ($)"), ("EUR", "EUR (€)"), ("GBP", "GBP (£)"), ("CHF", "CHF")] {
-                    if ui.selectable_label(currency.as_str() == code, name).clicked() {
+                    if ui.choice(currency.as_str() == code, name).clicked() {
                         app.run_or_alert("options.defaultAccounting", json!({"currency": code}));
                     }
                 }
@@ -228,8 +229,8 @@ fn options_general(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
         ui.end_row();
 
         let position = app.session.prefs.accounting_symbol_position.clone();
-        let label = ui.label(lang.tr("Currency position"));
-        egui::ComboBox::from_id_salt("backstage_accounting_position")
+        let label = ui.caption(lang.tr("Currency position"));
+        crate::controls::Picker::new("backstage_accounting_position")
             .width(160.0)
             .selected_text(lang.tr(match position.as_str() {
                 "before" => "Before number",
@@ -238,7 +239,7 @@ fn options_general(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
             }))
             .show_ui(ui, |ui| {
                 for (value, name) in [("auto", "Automatic"), ("before", "Before number"), ("after", "After number")] {
-                    if ui.selectable_label(position.as_str() == value, lang.tr(name)).clicked() {
+                    if ui.choice(position.as_str() == value, lang.tr(name)).clicked() {
                         app.run_or_alert("options.defaultAccounting", json!({"position": value}));
                     }
                 }
@@ -255,25 +256,25 @@ fn options_general(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
     );
     ui.add_space(6.0);
     let mut formula_bar = app.session.prefs.formula_bar;
-    if ui.checkbox(&mut formula_bar, lang.tr("Show formula bar")).changed() {
+    if ui.check(&mut formula_bar, lang.tr("Show formula bar")).changed() {
         app.run_or_alert("view.formulaBar", json!({"on": formula_bar}));
     }
     let mut highlight_row = app.ui.highlight_active_row;
-    if ui.checkbox(&mut highlight_row, lang.tr("Highlight the active cell's row")).changed() {
+    if ui.check(&mut highlight_row, lang.tr("Highlight the active cell's row")).changed() {
         app.run_or_alert("options.highlightActiveRow", json!({"on": highlight_row}));
     }
     ui.add_space(16.0);
     section(ui, lang, "When creating new workbooks");
     let prefs = app.session.prefs.clone();
     egui::Grid::new("options_new_workbooks").num_columns(2).spacing(vec2(18.0, 10.0)).show(ui, |ui| {
-        let label = ui.label(lang.tr("Use this as the default font"));
+        let label = ui.caption(lang.tr("Use this as the default font"));
         let fonts = ["Calibri", "Aptos", "Arial", "Times New Roman", "Cambria", "Tahoma", "Segoe UI", "Verdana"];
-        egui::ComboBox::from_id_salt("options_default_font")
+        crate::controls::Picker::new("options_default_font")
             .width(200.0)
             .selected_text(&prefs.default_font)
             .show_ui(ui, |ui| {
                 for f in fonts {
-                    if ui.selectable_label(prefs.default_font == f, f).clicked() {
+                    if ui.choice(prefs.default_font == f, f).clicked() {
                         app.run_or_alert("options.set", json!({"defaultFont": f}));
                     }
                 }
@@ -281,13 +282,13 @@ fn options_general(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
             .response
             .labelled_by(label.id);
         ui.end_row();
-        let label = ui.label(lang.tr("Font size"));
+        let label = ui.caption(lang.tr("Font size"));
         let mut size = prefs.default_font_size;
         if ui.add(egui::DragValue::new(&mut size).range(1.0..=409.0).speed(0.5)).labelled_by(label.id).changed() {
             app.run_or_alert("options.set", json!({"defaultFontSize": size}));
         }
         ui.end_row();
-        let label = ui.label(lang.tr("Include this many sheets"));
+        let label = ui.caption(lang.tr("Include this many sheets"));
         let mut sheets = prefs.sheets_in_new_workbook;
         if ui.add(egui::DragValue::new(&mut sheets).range(1..=255)).labelled_by(label.id).changed() {
             app.run_or_alert("options.set", json!({"sheetsInNewWorkbook": sheets}));
@@ -299,7 +300,7 @@ fn options_general(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
     ui.add_space(16.0);
     section(ui, lang, "Personalize");
     ui.horizontal(|ui| {
-        let label = ui.label(lang.tr("User name"));
+        let label = ui.caption(lang.tr("User name"));
         let id = ui.make_persistent_id("options_user_name");
         if !ui.ctx().memory(|m| m.has_focus(id)) {
             bs.user_name.clone_from(&prefs.user_name);
@@ -319,14 +320,14 @@ fn options_formulas(app: &mut SheetApp, ui: &mut Ui) {
         dim(ui, lang.tr("Open a workbook to change how it calculates."));
         return;
     };
-    ui.label(lang.tr("Workbook calculation"));
+    ui.caption(lang.tr("Workbook calculation"));
     calc_options(app, ui, lang, &calc);
     ui.add_space(6.0);
     dim(ui, lang.tr("Calculation settings are saved with the workbook."));
     ui.add_space(16.0);
     section(ui, lang, "Working with formulas");
     let mut autocomplete = app.ui.autocomplete;
-    if ui.checkbox(&mut autocomplete, lang.tr("Enable AutoComplete for cell values")).changed() {
+    if ui.check(&mut autocomplete, lang.tr("Enable AutoComplete for cell values")).changed() {
         app.run_or_alert("options.autoComplete", json!({"on": autocomplete}));
     }
 }
@@ -335,7 +336,7 @@ fn options_proofing(app: &mut SheetApp, ui: &mut Ui) {
     let lang = app.ui.language;
     section(ui, lang, "When correcting spelling");
     let n = app.session.prefs.user_dictionary.len();
-    ui.label(format!("{}: {n}", lang.tr("Words added to the custom dictionary")));
+    ui.caption(format!("{}: {n}", lang.tr("Words added to the custom dictionary")));
     hint(ui, lang.tr("Review › Spelling checks the sheet; Add to Dictionary keeps a word for every workbook."));
 }
 
@@ -343,7 +344,7 @@ fn options_save(app: &mut SheetApp, ui: &mut Ui) {
     let lang = app.ui.language;
     section(ui, lang, "Save workbooks");
     let mut autosave = app.ui.autosave;
-    if ui.checkbox(&mut autosave, lang.tr("Save .xlsx workbooks automatically after every change")).changed() {
+    if ui.check(&mut autosave, lang.tr("Save .xlsx workbooks automatically after every change")).changed() {
         app.toggle_autosave();
     }
     // iCloud Drive (or another cloud folder) and earlier versions.
@@ -354,13 +355,13 @@ fn options_language(app: &mut SheetApp, ui: &mut Ui) {
     let lang = app.ui.language;
     section(ui, lang, "Interface language");
     ui.horizontal(|ui| {
-        let label = ui.label(lang.tr("Interface language"));
-        egui::ComboBox::from_id_salt("backstage_language")
+        let label = ui.caption(lang.tr("Interface language"));
+        crate::controls::Picker::new("backstage_language")
             .width(200.0)
             .selected_text(lang.name())
             .show_ui(ui, |ui| {
                 for l in i18n::Language::for_picker() {
-                    if ui.selectable_label(l == lang, l.name()).clicked() {
+                    if ui.choice(l == lang, l.name()).clicked() {
                         app.run_or_alert("app.language.set", json!({"language": l.code()}));
                     }
                 }
@@ -374,17 +375,17 @@ fn options_advanced(app: &mut SheetApp, ui: &mut Ui) {
     let lang = app.ui.language;
     section(ui, lang, "Editing options");
     let mut edit_directly = app.ui.edit_directly_in_cells;
-    if ui.checkbox(&mut edit_directly, lang.tr("Edit cells on double-click")).changed() {
+    if ui.check(&mut edit_directly, lang.tr("Edit cells on double-click")).changed() {
         app.run_or_alert("options.editDirectlyInCells", json!({"on": edit_directly}));
     }
     let mut autocomplete = app.ui.autocomplete;
-    if ui.checkbox(&mut autocomplete, lang.tr("Enable AutoComplete for cell values")).changed() {
+    if ui.check(&mut autocomplete, lang.tr("Enable AutoComplete for cell values")).changed() {
         app.run_or_alert("options.autoComplete", json!({"on": autocomplete}));
     }
     ui.add_space(6.0);
     let dir = app.session.prefs.enter_direction.clone();
     ui.horizontal(|ui| {
-        let caption = ui.label(lang.tr("After pressing Enter, move selection"));
+        let caption = ui.caption(lang.tr("After pressing Enter, move selection"));
         let label = |d: &str| match d {
             "right" => "Right",
             "up" => "Up",
@@ -392,12 +393,12 @@ fn options_advanced(app: &mut SheetApp, ui: &mut Ui) {
             "none" => "Don't move",
             _ => "Down",
         };
-        egui::ComboBox::from_id_salt("options_enter_direction")
+        crate::controls::Picker::new("options_enter_direction")
             .width(140.0)
             .selected_text(lang.tr(label(&dir)))
             .show_ui(ui, |ui| {
                 for d in ["down", "right", "up", "left", "none"] {
-                    if ui.selectable_label(dir == d, lang.tr(label(d))).clicked() {
+                    if ui.choice(dir == d, lang.tr(label(d))).clicked() {
                         app.run_or_alert("options.set", json!({"enterDirection": d}));
                     }
                 }
@@ -408,13 +409,13 @@ fn options_advanced(app: &mut SheetApp, ui: &mut Ui) {
     ui.add_space(16.0);
     section(ui, lang, "Display");
     let mut formula_bar = app.session.prefs.formula_bar;
-    if ui.checkbox(&mut formula_bar, lang.tr("Show formula bar")).changed() {
+    if ui.check(&mut formula_bar, lang.tr("Show formula bar")).changed() {
         app.run_or_alert("view.formulaBar", json!({"on": formula_bar}));
     }
     ui.add_space(16.0);
     section(ui, lang, "Display options for this worksheet");
     let mut page_breaks = app.session.active().and_then(|d| d.wb.active().map(|s| s.show_page_breaks)).unwrap_or(false);
-    if ui.checkbox(&mut page_breaks, lang.tr("Show page breaks")).changed() {
+    if ui.check(&mut page_breaks, lang.tr("Show page breaks")).changed() {
         app.run_or_alert("view.showPageBreaks", json!({"on": page_breaks}));
     }
 }
@@ -422,18 +423,26 @@ fn options_advanced(app: &mut SheetApp, ui: &mut Ui) {
 /// The calculation mode, and iterative calculation, of the active workbook.
 fn calc_options(app: &mut SheetApp, ui: &mut Ui, lang: Language, calc: &gridcraft_engine::model::CalcSettings) {
     use gridcraft_engine::model::CalcMode;
-    for (mode, id, label) in [
-        (CalcMode::Automatic, "automatic", "Automatic"),
-        (CalcMode::AutomaticExceptTables, "automaticExceptTables", "Automatic Except for Data Tables"),
-        (CalcMode::Manual, "manual", "Manual"),
-    ] {
-        if ui.radio(calc.mode == mode, lang.tr(label)).clicked() && calc.mode != mode {
-            app.run_or_alert("formulas.calculationOptions", json!({"mode": id}));
-        }
+    let mut mode = calc.mode;
+    if ui.options(
+        lang.tr("Calculation Options"),
+        &mut mode,
+        [
+            (CalcMode::Automatic, lang.tr("Automatic")),
+            (CalcMode::AutomaticExceptTables, lang.tr("Automatic Except for Data Tables")),
+            (CalcMode::Manual, lang.tr("Manual")),
+        ],
+    ) {
+        let id = match mode {
+            CalcMode::Automatic => "automatic",
+            CalcMode::AutomaticExceptTables => "automaticExceptTables",
+            CalcMode::Manual => "manual",
+        };
+        app.run_or_alert("formulas.calculationOptions", json!({"mode": id}));
     }
     ui.add_space(4.0);
     let mut iterative = calc.iterative;
-    if ui.checkbox(&mut iterative, lang.tr("Enable iterative calculation")).changed() {
+    if ui.check(&mut iterative, lang.tr("Enable iterative calculation")).changed() {
         app.run_or_alert("formulas.calculationOptions", json!({"iterative": iterative}));
     }
     // Maximum Iterations and Maximum Change apply only while iteration is on, as in Excel.
@@ -448,7 +457,7 @@ fn iteration_options(app: &mut SheetApp, ui: &mut Ui, lang: Language, calc: &gri
         ui.horizontal(|ui| {
             ui.add_space(24.0);
             egui::Grid::new("backstage_options_iteration").num_columns(2).spacing(vec2(12.0, 6.0)).show(ui, |ui| {
-                let label = ui.label(lang.tr("Maximum Iterations:"));
+                let label = ui.caption(lang.tr("Maximum Iterations:"));
                 let id = ui.make_persistent_id("backstage_max_iterations");
                 // Text left in the field when iteration is switched off (it loses focus) is dropped.
                 let committed = crate::widgets::committed_text(ui, id, &calc.max_iterations.to_string(), Some(80.0));
@@ -465,7 +474,7 @@ fn iteration_options(app: &mut SheetApp, ui: &mut Ui, lang: Language, calc: &gri
                     }
                 }
                 ui.end_row();
-                let label = ui.label(lang.tr("Maximum Change:"));
+                let label = ui.caption(lang.tr("Maximum Change:"));
                 let id = ui.make_persistent_id("backstage_max_change");
                 let committed = crate::widgets::committed_text(ui, id, &calc.max_change.to_string(), Some(80.0));
                 if let Some(response) = ui.ctx().read_response(id) {
@@ -526,19 +535,19 @@ pub(super) fn platform() -> String {
 #[cfg(not(target_arch = "wasm32"))]
 fn regional_format(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
     use gridcraft_engine::core::region;
-    let label = ui.label(lang.tr("Regional format"));
+    let label = ui.caption(lang.tr("Regional format"));
     let current = app.session.region_choice().to_owned();
     let system = lang.tr("System");
     let selected = region::find(&current).map_or_else(|| system.to_owned(), |r| format!("{} ({})", r.name, r.tag));
-    egui::ComboBox::from_id_salt("backstage_region")
+    crate::controls::Picker::new("backstage_region")
         .width(160.0)
         .selected_text(selected)
         .show_ui(ui, |ui| {
-            if ui.selectable_label(current == "auto", system).clicked() {
+            if ui.choice(current == "auto", system).clicked() {
                 app.run_or_alert("app.region", json!({"region": "auto"}));
             }
             for r in region::all() {
-                if ui.selectable_label(current == r.tag, format!("{} ({})", r.name, r.tag)).clicked() {
+                if ui.choice(current == r.tag, format!("{} ({})", r.name, r.tag)).clicked() {
                     app.run_or_alert("app.region", json!({"region": r.tag}));
                 }
             }

@@ -14,6 +14,7 @@ use super::{
 };
 #[cfg(test)]
 use super::{CellRef, Pos2};
+use crate::controls::EditorUi as _;
 
 /// How far to scroll so the object `id` (just placed, out of view) shows its top-left corner;
 /// `None` when it is already in view or isn't there.
@@ -78,6 +79,7 @@ pub fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
         Rect::from_min_max(available.min, pos2(available.right() - bar, available.bottom()))
     };
     let resp = ui.allocate_rect(rect, crate::dialogs::grid_sense(app));
+    crate::framework::note_sheet_grid(ui.ctx(), resp.id);
     app.grid.rect = Some(rect);
     let Some(d) = app.session.active() else { return };
     let wb: Arc<Workbook> = d.wb.clone();
@@ -786,9 +788,9 @@ pub(crate) fn paint_overlays(input: OverlayInput<'_>) {
                 egui::Frame::popup(ui.style()).fill(Color32::from_rgb(0xFF, 0xFF, 0xE1)).show(ui, |ui| {
                     ui.set_max_width(220.0);
                     if !dv.input_title.is_empty() {
-                        ui.label(egui::RichText::new(&dv.input_title).strong().color(Color32::BLACK));
+                        ui.caption(egui::RichText::new(&dv.input_title).strong().color(Color32::BLACK));
                     }
-                    ui.label(egui::RichText::new(&dv.input_message).color(Color32::BLACK));
+                    ui.caption(egui::RichText::new(&dv.input_message).color(Color32::BLACK));
                 });
             },
         );
@@ -813,11 +815,11 @@ pub(crate) fn paint_overlays(input: OverlayInput<'_>) {
             |ui| {
                 egui::Frame::popup(ui.style()).fill(if cm.threaded { Color32::WHITE } else { Color32::from_rgb(0xFF, 0xFF, 0xE1) }).show(ui, |ui| {
                     ui.set_max_width(240.0);
-                    ui.label(egui::RichText::new(format!("{}:", cm.author)).strong().color(Color32::BLACK));
-                    ui.label(egui::RichText::new(&cm.text).color(Color32::BLACK));
+                    ui.caption(egui::RichText::new(format!("{}:", cm.author)).strong().color(Color32::BLACK));
+                    ui.caption(egui::RichText::new(&cm.text).color(Color32::BLACK));
                     for (a, t) in &cm.replies {
-                        ui.separator();
-                        ui.label(egui::RichText::new(format!("{a}: {t}")).color(Color32::BLACK));
+                        ui.rule();
+                        ui.caption(egui::RichText::new(format!("{a}: {t}")).color(Color32::BLACK));
                     }
                 });
             },
@@ -829,7 +831,7 @@ pub(crate) fn paint_overlays(input: OverlayInput<'_>) {
     {
         let tip = h.tooltip.clone().unwrap_or_else(|| format!("{}\nClick once to follow. Click and hold to select this cell.", h.target));
         egui::Tooltip::always_open(ui.ctx().clone(), ui.layer_id(), egui::Id::unique("link_tip"), egui::PopupAnchor::Pointer).show(|ui| {
-            ui.label(tip);
+            ui.caption(tip);
         });
     }
     if let Some(o) = &app.grid.macro_overlay {

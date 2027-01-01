@@ -8,6 +8,7 @@
 //! that is asked of the file system on a thread of its own, never while drawing, and only the
 //! files' metadata is read. No workbook is opened until the user picks one.
 
+use crate::controls::EditorUi as _;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -293,7 +294,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             egui::Frame::NONE.inner_margin(egui::Margin { left: 44, right: 32, top: 26, bottom: 32 }).show(ui, |ui| {
                 ui.set_max_width(CONTENT_W);
-                ui.label(RichText::new(lang.tr(bs.page.label())).font(theme::ui_font(28.0)).color(t.text));
+                ui.caption(RichText::new(lang.tr(bs.page.label())).font(theme::ui_font(28.0)).color(t.text));
                 ui.add_space(18.0);
                 match bs.page {
                     Page::Home => home(app, ui, &mut bs, &mut out, &mut clear_recent),
@@ -316,7 +317,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
         return;
     }
     bs.text_edit_focused = ctx.text_edit_focused();
-    if !typing && app.dialog.is_none() && app.message.is_none() && !egui::Popup::is_any_open(&ctx) && crate::framework::consume_escape(&ctx) {
+    if !typing && app.dialog.is_none() && app.message.is_none() && !crate::controls::any_popup_open(&ctx) && crate::framework::consume_escape(&ctx) {
         out.close = true;
     }
     if let Some(page) = out.page {
@@ -378,13 +379,13 @@ fn nav_separator(ui: &mut Ui, text: Color32) {
 fn section(ui: &mut Ui, lang: Language, title: &str) {
     let t = Tokens::get(ui.ctx());
     ui.add_space(6.0);
-    ui.label(RichText::new(lang.tr(title)).font(theme::ui_bold(15.0)).color(t.text));
+    ui.caption(RichText::new(lang.tr(title)).font(theme::ui_bold(15.0)).color(t.text));
     ui.add_space(8.0);
 }
 
 fn dim(ui: &mut Ui, text: &str) -> egui::Response {
     let t = Tokens::get(ui.ctx());
-    ui.label(RichText::new(text).font(theme::ui_font(12.5)).color(t.text_dim))
+    ui.caption(RichText::new(text).font(theme::ui_font(12.5)).color(t.text_dim))
 }
 
 /// A new-workbook tile: a small sheet drawn in code over its name.
@@ -646,7 +647,7 @@ fn home(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Outcome, 
     recent_list(app, ui, bs, out, 8);
     if app.ui.recent.len() > 8 {
         ui.add_space(6.0);
-        if ui.link(lang.tr("More workbooks")).clicked() {
+        if ui.link_action(lang.tr("More workbooks")).clicked() {
             out.page = Some(Page::Open);
         }
     }
@@ -675,7 +676,7 @@ fn open_page(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Outc
 fn clear_recent_button(app: &mut SheetApp, ui: &mut Ui, clear_recent: &mut bool) {
     if !cfg!(target_arch = "wasm32") {
         let lang = app.ui.language;
-        let clear = egui::Button::new(lang.tr("Clear recent files")).min_size(vec2(0.0, 24.0));
+        let clear = crate::controls::Action::new(lang.tr("Clear recent files")).min_size(vec2(0.0, 24.0));
         if ui.add_enabled(!app.ui.recent.is_empty(), clear).clicked() {
             *clear_recent = true;
         }
@@ -705,14 +706,14 @@ fn info_block(ui: &mut Ui, icon: Icon, button: &str, title: &str, lines: &[Strin
         ui.add_space(12.0);
         ui.vertical(|ui| {
             ui.add_space(10.0);
-            ui.label(RichText::new(title).font(theme::ui_bold(14.5)).color(t.text));
+            ui.caption(RichText::new(title).font(theme::ui_bold(14.5)).color(t.text));
             for l in lines {
                 dim(ui, l);
             }
         });
     });
     ui.add_space(16.0);
-    clicked.unwrap_or_else(|| ui.label(""))
+    clicked.unwrap_or_else(|| ui.caption(""))
 }
 
 /// A W3CDTF date from the core properties (`2022-05-27T04:57:00Z`) for display, in UTC as stored.
@@ -771,7 +772,7 @@ fn info(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
     let folder = path.as_deref().and_then(|p| std::path::Path::new(p).parent().map(|f| f.to_string_lossy().into_owned()));
 
     // The workbook's name and folder across the page.
-    ui.label(RichText::new(&title).font(theme::ui_font(22.0)).color(t.accent));
+    ui.caption(RichText::new(&title).font(theme::ui_font(22.0)).color(t.accent));
     dim(ui, path.as_deref().unwrap_or(lang.tr("Not saved yet")));
     ui.add_space(14.0);
 
@@ -792,11 +793,11 @@ fn info(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
         let r = info_block(left, Icon::Lock, lang.tr("Protect Workbook"), lang.tr("Protect Workbook"), &protect_lines);
         egui::Popup::menu(&r).show(|ui| {
             let sheet_label = if sheet_protected { lang.tr("Unprotect Current Sheet…") } else { lang.tr("Protect Current Sheet…") };
-            if ui.button(sheet_label).clicked() {
+            if ui.action(sheet_label).clicked() {
                 open_dialog = Some(if sheet_protected { "unprotectSheet" } else { "protectSheet" });
             }
             let book_label = if protected { lang.tr("Unprotect Workbook Structure…") } else { lang.tr("Protect Workbook Structure…") };
-            if ui.button(book_label).clicked() {
+            if ui.action(book_label).clicked() {
                 toggle_structure = true;
             }
         });
@@ -808,10 +809,10 @@ fn info(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
         }
         let r = info_block(left, Icon::Search, lang.tr("Check for Issues"), lang.tr("Inspect Workbook"), &inspect_lines);
         egui::Popup::menu(&r).show(|ui| {
-            if ui.button(lang.tr("Check Accessibility")).clicked() {
+            if ui.action(lang.tr("Check Accessibility")).clicked() {
                 open_dialog = Some("accessibility");
             }
-            if ui.button(lang.tr("Workbook Statistics")).clicked() {
+            if ui.action(lang.tr("Workbook Statistics")).clicked() {
                 open_dialog = Some("statistics");
             }
         });
@@ -825,8 +826,8 @@ fn info(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
         let ui = right;
         section(ui, lang, "Properties");
         egui::Grid::new("backstage_props").num_columns(2).spacing(vec2(18.0, 8.0)).show(ui, |ui| {
-            ui.label(RichText::new(lang.tr("Size")).color(t.text_dim));
-            ui.label(size.map_or_else(
+            ui.caption(RichText::new(lang.tr("Size")).color(t.text_dim));
+            ui.caption(size.map_or_else(
                 || lang.tr("Not saved yet").to_string(),
                 |b| if b < 1024 { format!("{b} B") } else { format!("{:.1}KB", b as f64 / 1024.0) },
             ));
@@ -835,7 +836,7 @@ fn info(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
             let shown: &[usize] = if bs.all_props { &[0, 4, 6, 1, 3, 5] } else { &[0, 4, 6] };
             for &i in shown {
                 let (Some((key, label)), Some(draft), Some(saved)) = (PROPERTIES.get(i), bs.props.get_mut(i), current.get(i)) else { continue };
-                let caption = ui.label(RichText::new(lang.tr(label)).color(t.text_dim));
+                let caption = ui.caption(RichText::new(lang.tr(label)).color(t.text_dim));
                 let id = ui.make_persistent_id(("backstage_prop", *key));
                 // Show the workbook's value unless the field is being edited (undo, another window).
                 if !ui.ctx().memory(|m| m.has_focus(id)) {
@@ -855,15 +856,15 @@ fn info(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
         // Right under the properties, as in Excel.
         ui.add_space(4.0);
         let label = if bs.all_props { lang.tr("Show Fewer Properties") } else { lang.tr("Show All Properties") };
-        if ui.link(label).clicked() {
+        if ui.link_action(label).clicked() {
             bs.all_props = !bs.all_props;
         }
         ui.add_space(14.0);
         section(ui, lang, "Related Dates");
         egui::Grid::new("backstage_dates").num_columns(2).spacing(vec2(18.0, 8.0)).show(ui, |ui| {
             for (label, value) in [("Last Modified", &props.modified), ("Created", &props.created), ("Last Printed", &props.last_printed)] {
-                ui.label(RichText::new(lang.tr(label)).color(t.text_dim));
-                ui.label(shown_date(value));
+                ui.caption(RichText::new(lang.tr(label)).color(t.text_dim));
+                ui.caption(shown_date(value));
                 ui.end_row();
             }
         });
@@ -871,7 +872,7 @@ fn info(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
         section(ui, lang, "Related People");
         egui::Grid::new("backstage_people").num_columns(2).spacing(vec2(18.0, 8.0)).show(ui, |ui| {
             let i = 2; // author
-            let caption = ui.label(RichText::new(lang.tr("Author")).color(t.text_dim));
+            let caption = ui.caption(RichText::new(lang.tr("Author")).color(t.text_dim));
             if let (Some(draft), Some(saved)) = (bs.props.get_mut(i), current.get(i)) {
                 let id = ui.make_persistent_id(("backstage_prop", "author"));
                 if !ui.ctx().memory(|m| m.has_focus(id)) {
@@ -884,14 +885,14 @@ fn info(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage) {
                 }
             }
             ui.end_row();
-            ui.label(RichText::new(lang.tr("Last Modified By")).color(t.text_dim));
-            ui.label(&props.last_modified_by);
+            ui.caption(RichText::new(lang.tr("Last Modified By")).color(t.text_dim));
+            ui.caption(&props.last_modified_by);
             ui.end_row();
         });
         ui.add_space(14.0);
         section(ui, lang, "Related Documents");
         if let Some(f) = &folder {
-            if ui.link(lang.tr("Open File Location")).on_hover_text(f).clicked()
+            if ui.link_action(lang.tr("Open File Location")).on_hover_text(f).clicked()
                 && let Some(open) = &app.services.open_url
             {
                 open(f);
@@ -916,13 +917,13 @@ fn save_as(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &mut Outcom
     let fmt = bs.save_format;
     let current = SAVE_TYPES.iter().find(|(ext, _)| *ext == fmt).map_or("Excel Workbook (*.xlsx)", |(_, label)| *label);
     ui.horizontal(|ui| {
-        let label = ui.label(lang.tr("Save as type"));
-        egui::ComboBox::from_id_salt("backstage_save_type")
+        let label = ui.caption(lang.tr("Save as type"));
+        crate::controls::Picker::new("backstage_save_type")
             .width(280.0)
             .selected_text(lang.tr(current))
             .show_ui(ui, |ui| {
                 for (ext, label) in SAVE_TYPES {
-                    if ui.selectable_label(fmt == ext, lang.tr(label)).clicked() {
+                    if ui.choice(fmt == ext, lang.tr(label)).clicked() {
                         bs.save_format = ext;
                     }
                 }
@@ -1050,14 +1051,14 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let lang = app.ui.language;
     section(ui, lang, "Product Information");
-    ui.label(RichText::new(crate::channel::name()).font(theme::ui_bold(16.0)).color(t.text));
+    ui.caption(RichText::new(crate::channel::name()).font(theme::ui_bold(16.0)).color(t.text));
     ui.add_space(8.0);
     egui::Grid::new("backstage_account").num_columns(2).spacing(vec2(18.0, 8.0)).show(ui, |ui| {
         for (label, value) in
             [("Version", crate::channel::version().to_string()), ("Platform", platform()), ("Licence", env!("CARGO_PKG_LICENSE").to_string())]
         {
-            ui.label(RichText::new(lang.tr(label)).color(t.text_dim));
-            ui.label(value);
+            ui.caption(RichText::new(lang.tr(label)).color(t.text_dim));
+            ui.add(egui::Label::new(value).selectable(true));
             ui.end_row();
         }
     });
@@ -1069,7 +1070,7 @@ fn account(app: &mut SheetApp, ui: &mut Ui) {
         ui.add_space(12.0);
         ui.vertical(|ui| {
             ui.add_space(14.0);
-            ui.label(RichText::new(lang.tr("About GridCraft")).font(theme::ui_bold(13.5)).color(t.text));
+            ui.caption(RichText::new(lang.tr("About GridCraft")).font(theme::ui_bold(13.5)).color(t.text));
             dim(ui, lang.tr("Version, contributors and the AI models that helped"));
         });
     });

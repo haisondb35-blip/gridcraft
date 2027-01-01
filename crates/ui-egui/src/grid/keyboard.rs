@@ -27,6 +27,7 @@ fn keyboard_elsewhere(app: &SheetApp, ctx: &egui::Context, resp: &egui::Response
         || app.grid.fill_menu.is_some()
         || matches!(app.grid.drag, Drag::Fill { menu: true, .. })
         || app.macros.question.is_some()
+        || crate::controls::any_popup_open(ctx)
 }
 
 /// A typed character, or an input method's first composition or commit: it starts an edit of the
